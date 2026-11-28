@@ -952,9 +952,13 @@ Working pipeline as of today: Architecture 3 with **AutoParser router**, **`--cl
 (redone on the complete caches 27 Nov: **C1 0.6102 / C1+C2b 0.4715 / Micro 0.4901** — the best
 confirmed run outright after the rawft redo fell back to 0.5917 on 28 Nov). Run-to-run variance is ±2–3 C1 points (see redo
 warning in phase 3), so treat small OFAT deltas as noise.
-**Qwen 3.6-27B recipe (own mechanisms, 28 Nov):** the same recipe plus `--service-gate` and
-`--eco-type-land-rule` reaches **C1 0.5939 / C1+C2b 0.4308**; with `--service-sharpen` C1+C2b reaches
-**0.4872** (service precision above Minh's 0.522). Stacked confirmation of the combination is running.
+**Qwen 3.6-27B recipe (own mechanisms, stacked confirmation done 28 Nov):** recipe +
+`--service-gate` + `--service-sharpen` + `--eco-type-land-rule` = **C1 0.6085 / C1+C2b 0.5030 /
+Micro 0.4653** — this BEATS Minh's architecture run on Qwen (0.5967 / 0.4553 / 0.4372; her run
+healthy 100/100) on all three metrics and wins 7 of 9 fields (service category +0.149, eco-type
+category +0.068, scientific names +0.052; she keeps habitat −0.062). Key finding: our recipe is
+model-robust (DeepSeek -> Qwen C1 delta: −0.2 points), her full-document architecture is
+model-dependent (delta: −5.4 points).
 
 **Efficiency (vs. Minh's pipeline F, the strongest system):** our preprocessing is CPU-only and
 takes seconds per paper — GROBID (a structure parser, ~88 % of papers) plus Marker (a layout
