@@ -952,12 +952,14 @@ warning in phase 3), so treat small OFAT deltas as noise.
 **Efficiency (vs. Minh's pipeline F, the strongest system):** our preprocessing is CPU-only and
 takes seconds per paper — GROBID (a structure parser, ~88 % of papers) plus Marker (a layout
 parser, ~12 %) — while her Docling-with-OCR conversion of every PDF needed a university GPU
-server. At inference we send **1 call per paper** (16k characters of text), she sends **2 calls**
-(full text + a second call only for `biodiversity_level`). Cost ranking of the parsers, cheapest
-first: PyMuPDF (plain text, <0.1 s) < GROBID (seconds, CPU) < Marker (~5–15 s, CPU) < Docling
-Light (CPU, minutes) < full Docling with OCR (GPU-class). We trade roughly −4 C1 points
-(−6 %) for that; her advantage sits in `ecosystem_service` and `ecosystem_type`, which the
-queued optimizations below target.
+server. At inference we send **1 call per paper with a 16k-character budget (~4–5k tokens)**;
+her pipeline can also run 1-call (her numbers: 0.679 C1 vs 0.688 with the extra level call), but
+feeds the full document (~20k tokens on average) — so her inference tokens are the higher ones.
+The remaining cost edge is the CPU-only preprocessing; on quality we trade roughly −4 C1 points
+(−6 %) for it (with the own rules from 28 Nov, the Qwen variant closes to −3 with C1+C2b +7
+points, see below). Cost ranking of the parsers, cheapest first: PyMuPDF (plain text, <0.1 s) <
+GROBID (seconds, CPU) < Marker (~5–15 s, CPU) < Docling Light (CPU, minutes) < full Docling with
+OCR (GPU-class).
 
 **Next, per limitation (see [limitations](#6-limitations-where-we-still-fail) and [error analysis](docs/error_analysis_fields.md)):**
 
