@@ -819,6 +819,13 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
 4c. **Own level-recall wording** (idea): level-fold was tested 28 Nov and rejected (rules alone
     do not move recall); a recall-first wording variant remains untested and dampened — closing the
     level gap realistically needs Minh's confidence mechanism, which we deliberately park.
+4e. **10-papers-per-call batching** (cheap decisive test, ~10 requests total): same recipe prompts,
+    but 10 papers per call with a JSON-array output keyed by paper_id. Context fits easily (10 x 16k
+    chars); the risk is output-schema drift and cross-paper label contamination (each swapped label
+    counts double: FP on one paper + FN on the other). If C1 stays >= ~0.55, batching makes the
+    full-set production run 5x cheaper on the SAIA daily quota; if it collapses, the idea is
+    settled for 10 requests. Related: the Evidence-Decoder's Stage A (evidence spans, no labels)
+    batches much more safely — there a misattributed span is filtered by similarity, not scored.
 4d. **Own architecture batch (running on HU, 3 parallel since 28 Nov):** `--german-glossary` (validate7),
     `--field-retrieval` (validate7), `--doc-type-scale` (validate7) — see glossary. Bridge raised to
     3 parallel requests / 30 RPM by decision; SAIA follows later only if the approach pays off.
