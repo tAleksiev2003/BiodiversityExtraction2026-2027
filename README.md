@@ -767,6 +767,12 @@ already has its own quote check. Budget 64k: rejected on BOTH models (Qwen flat/
 Minh's edge. Service-gate is provider-split: helps Qwen (+1.1 C1), hurts DeepSeek (−2.3 C1) —
 adopted for Qwen only. Pairing rule on Qwen: +0.7 C1, german names +4 points (kept as candidate).
 SAIA daily quota blocked the DeepSeek chain on 28 Nov (~20 h); HU batch continues 3-parallel.
+**Consensus ensemble = best system (28 Nov):** voting across 4 fresh member pipelines
+(Minh-DS, Minh-Qwen, our-stack-Qwen, our-biknn-DS) reaches **C1 0.6551 / C1+C2b 0.5207 /
+Micro 0.5140** at 2/4 votes and **C1 0.6354 / C1+C2b 0.5414 / Micro 0.4953** at 3/4 votes —
+the 3-vote variant beats Minh's best single pipeline on C1+C2b; the 2-vote variant beats her
+on C1 and Micro. Caveat: the vote threshold was picked on dev (dev-optimistic), members are
+single runs. Sweep: `scripts/consensus_replay.py`.
 **Validation program COMPLETE (28 Nov, 52 done-markers).** Final per-provider recipes:
 **DeepSeek = AutoParser + clean-taxa + v4 + bilingual-knn** (0.6102/0.4715/0.4901 — nothing on top
 survives: service-sharpen −3.9 C1, rejected like service-gate) — **Qwen = same + service-gate +
