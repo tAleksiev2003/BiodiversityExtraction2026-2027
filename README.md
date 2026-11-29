@@ -984,9 +984,15 @@ warning in phase 3), so treat small OFAT deltas as noise.
 `--service-gate` + `--service-sharpen` + `--eco-type-land-rule` = **C1 0.6085 / C1+C2b 0.5030 /
 Micro 0.4653** — this BEATS Minh's architecture run on Qwen (0.5967 / 0.4553 / 0.4372; her run
 healthy 100/100) on all three metrics and wins 7 of 9 fields (service category +0.149, eco-type
-category +0.068, scientific names +0.052; she keeps habitat −0.062). Key finding: our recipe is
-model-robust (DeepSeek -> Qwen C1 delta: −0.2 points), her full-document architecture is
-model-dependent (delta: −5.4 points).
+category +0.068, scientific names +0.052; she keeps habitat −0.062). Robustness finding, with
+the defensible phrasing from the external review: the pipeline is robust to model substitution
+WITHIN a capability range (DeepSeek -> Qwen: −0.2 C1 points) but degrades substantially on a much
+smaller model — Llama-3.1-8B with the identical unmodified recipe: C1 0.3671 / C1+C2b 0.2239,
+100/100 structured outputs, 0 failures, degradation is field-dependent (habitat most resilient
+with precision staying at 0.76; taxa extraction and services most vulnerable; 62% of Llama's
+German names were invented, i.e. outside the train vocabulary). Her full-document architecture is
+model-dependent (DeepSeek -> Qwen delta: −5.4 points) and needed model-specific context-window
+surgery to run on Qwen at all.
 
 **Efficiency (vs. Minh's pipeline F, the strongest system):** our preprocessing is CPU-only and
 takes seconds per paper — GROBID (a structure parser, ~88 % of papers) plus Marker (a layout
