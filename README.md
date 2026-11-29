@@ -767,6 +767,11 @@ already has its own quote check. Budget 64k: rejected on BOTH models (Qwen flat/
 Minh's edge. Service-gate is provider-split: helps Qwen (+1.1 C1), hurts DeepSeek (−2.3 C1) —
 adopted for Qwen only. Pairing rule on Qwen: +0.7 C1, german names +4 points (kept as candidate).
 SAIA daily quota blocked the DeepSeek chain on 28 Nov (~20 h); HU batch continues 3-parallel.
+**Validation program COMPLETE (28 Nov, 52 done-markers).** Final per-provider recipes:
+**DeepSeek = AutoParser + clean-taxa + v4 + bilingual-knn** (0.6102/0.4715/0.4901 — nothing on top
+survives: service-sharpen −3.9 C1, rejected like service-gate) — **Qwen = same + service-gate +
+service-sharpen + eco-type-land-rule** (0.6085/0.5030/0.4653 stacked, beats Minh's Qwen
+architecture on all three metrics, see own-mechanism results below).
 **Own-mechanism batch results (Qwen):** `--eco-type-land-rule` **C1 0.5939 (+3.4, outside variance)**
 — adopted; `--service-sharpen` (our own prompt rule) **C2b 0.4872 (+7.1, biggest C2b jump yet)** and
 service category 0.533 — now above Minh's 0.522 on the same evaluator; `--doc-type-scale` +1.1 C1
