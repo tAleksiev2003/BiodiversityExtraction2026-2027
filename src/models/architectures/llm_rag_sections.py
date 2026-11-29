@@ -1169,6 +1169,7 @@ def main() -> None:
     parser.add_argument("--german-pairing-names", action="store_true", help="Prompt rule: every scientific_name entry must also carry its German name (DB pairing convention)")
     parser.add_argument("--eco-type-land-rule", action="store_true", help="Drop eco-type entries with term 'Äcker und Ackerbrachen' or no term when all habitats are land-only (train-derived rule)")
     parser.add_argument("--service-sharpen", action="store_true", help="Prompt rule: label services only when the study itself examines/measures them (own precision rule)")
+    parser.add_argument("--part-chars", type=int, default=80000, help="Full-text mode: character budget per part call (lower it for small-context models, e.g. 4000 for EuroLLM)")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1282,6 +1283,7 @@ def main() -> None:
         "_ggl" if args.german_glossary else "",
         "_fldr" if args.field_retrieval else "",
         "_dtsc" if args.doc_type_scale else "",
+        (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
     ])
@@ -1343,7 +1345,7 @@ def main() -> None:
         if isinstance(client, DryRunMockClient):
             client.mock_context = rec
 
-        sec_parts = _split_sections_by_chars(sections, max_chars=80000) if (args.full_text and not args.raw_fulltext) else [sections]
+        sec_parts = _split_sections_by_chars(sections, max_chars=args.part_chars) if (args.full_text and not args.raw_fulltext) else [sections]
         part_norms: list[dict[str, Any]] = []
         for part_secs in sec_parts:
             part_text = " ".join(s["text"] for s in part_secs)
