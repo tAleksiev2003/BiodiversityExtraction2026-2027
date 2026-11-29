@@ -835,6 +835,9 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
 4c. **Own level-recall wording** (idea): level-fold was tested 28 Nov and rejected (rules alone
     do not move recall); a recall-first wording variant remains untested and dampened — closing the
     level gap realistically needs Minh's confidence mechanism, which we deliberately park.
+    External review (Claude + GPT, 28-29 Nov) independently confirmed this: closing the level gap
+    is worth only ~+0.9 C1 (below the variance floor), and it is already closed on Qwen
+    (stack1 level F1 0.418 vs Minh's Qwen 0.409).
 4e. **10-papers-per-call batching** (cheap decisive test, ~10 requests total): same recipe prompts,
     but 10 papers per call with a JSON-array output keyed by paper_id. Context fits easily (10 x 16k
     chars); the risk is output-schema drift and cross-paper label contamination (each swapped label
@@ -845,6 +848,15 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
 4d. **Own architecture batch (running on HU, 3 parallel since 28 Nov):** `--german-glossary` (validate7),
     `--field-retrieval` (validate7), `--doc-type-scale` (validate7) — see glossary. Bridge raised to
     3 parallel requests / 30 RPM by decision; SAIA follows later only if the approach pays off.
+4f. **Supervised label priors (external review, adopted next — 0 API calls to build):** multilabel
+    char-n-gram logistic regression trained on the 908 texts + gold, merged with the LLM labels
+    (complementary error profiles; extends the model-robustness finding to weak models).
+4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
+    version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
+4h. **Milestone-2 experiments (external review):** level specialist detector (evidence-type
+    classification without confidence over-firing) and an OOF-trained per-field decision layer
+    replacing the hand rules. Both need train-subset LLM predictions (quota) and variance-aware
+    per-field evaluation.
 5. Collective-group rule for `species_group` + collective-taxa second question.
 6. Water mapping + eco-type rule (two C1 fields move together).
 7. Taxa-aware budget / dedicated taxa pass + translated names with English evidence.
