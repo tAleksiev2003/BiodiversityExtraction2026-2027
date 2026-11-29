@@ -545,7 +545,12 @@ uses only cheap, label-free signals (computed in seconds from the PDF + GROBID s
 | (planned stage 1) >= 25 pages -> **Full Docling** | page count | 41 % | 173 (19 %) | 19–41 %, prior ~19 % |
 
 Dev is long-paper-heavy (41 % vs 19 % on train), so test-set expectations should follow the train
-numbers; the planned long-paper route needs GPU OCR only for that ~19 % minority.; Marker wins brochures and reports
+numbers; the planned long-paper route needs GPU OCR only for that ~19 % minority.
+**Train verification done (28/29 Nov, `scripts/train_router_eval.py`):** on the 46-paper
+stratified train sample against train labels, both rules hold — scan: Marker 0.504 > GROBID 0.403;
+long: Docling 0.613 > GROBID 0.585 — with one twist: Docling Light is competitive in every group
+(corpus 0.6286 vs GROBID 0.6103) and GROBID never wins a group, so the GROBID-first default itself
+is now up for reconsideration in the milestone discussion (n=10-20 per group, single runs).; Marker wins brochures and reports
 where GROBID drops text, GROBID wins structured papers — hence the router. Docling Light loses.
 Minh's full Docling (OCR on) was added on 26 Nov under the v4 prompt instead of the baseline prompt,
 so it sits in the v4 table below: 0.7 C1 points behind AutoParser on DeepSeek 4.1 (within noise),

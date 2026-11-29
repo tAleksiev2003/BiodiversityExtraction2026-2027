@@ -254,6 +254,7 @@ def stage_b(args: argparse.Namespace) -> None:
     from collections import Counter as C  # noqa: E402
 
     gold = load_jsonl_by_id(REPO_ROOT / "data/gold/dev.jsonl")
+    train_gold = load_jsonl_by_id(REPO_ROOT / "data/gold/train.jsonl")
     dev_ids = [l.strip() for l in (REPO_ROOT / "data/gold/dev_100_ids.txt").read_text().splitlines() if l.strip()]
     pilot = sorted(random.Random(SEED).sample(dev_ids, min(N_PILOT, len(dev_ids))))
 
@@ -290,7 +291,7 @@ def stage_b(args: argparse.Namespace) -> None:
             query = " ".join(q for q, w in zip(quotes, weights) for _ in range(w))
             sims = cosine_similarity(vec.transform([query]), matrix).ravel()
             top_idx = np.argsort(-sims)[:3]
-            neighbours = [gold.get(train_ids[int(i)], {}) for i in top_idx]
+            neighbours = [train_gold.get(train_ids[int(i)], {}) for i in top_idx]
         else:
             neighbours = []
         pred = decode(neighbours, type_counts) if neighbours else {
