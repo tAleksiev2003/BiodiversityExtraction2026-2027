@@ -45,7 +45,7 @@ from sklearn.multiclass import OneVsRestClassifier
 from sklearn.model_selection import KFold
 
 sys.path.insert(0, ".")
-from src.evaluation.evaluator import extract_field_set, load_jsonl_by_id  # noqa: E402
+from src.evaluation.evaluator import evaluate_predictions, extract_field_set, load_jsonl_by_id  # noqa: E402
 
 SEED = 42
 MIN_SUPPORT = 5
