@@ -151,8 +151,7 @@ def main() -> None:
         oof = np.zeros_like(Y, dtype=float)
         kf = KFold(n_splits=N_FOLDS, shuffle=True, random_state=SEED)
         for tr_idx, te_idx in kf.split(Y):
-            clf = OneVsRestClassifier(LogisticRegression(max_iter=2000, solver="liblinear"), n_jobs=4)
-            # contiguous copies: joblib parallel chokes on sliced views (WRITEBACKIFCOPY)
+            clf = OneVsRestClassifier(LogisticRegression(max_iter=2000, solver="liblinear"))
             clf.fit(X_train[tr_idx], np.ascontiguousarray(Y[tr_idx], dtype=float))
             oof[te_idx] = clf.predict_proba(X_train[te_idx])
         return oof
@@ -179,7 +178,7 @@ def main() -> None:
     clf_models: dict[str, OneVsRestClassifier] = {}
     for key in vocab:
         Y = field_matrix(key, tr_kept)
-        clf = OneVsRestClassifier(LogisticRegression(max_iter=2000, solver="liblinear"), n_jobs=4)
+        clf = OneVsRestClassifier(LogisticRegression(max_iter=2000, solver="liblinear"))
         clf.fit(X_train, Y)
         clf_models[key] = clf
 
