@@ -856,6 +856,13 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
     needs the calibrated decision layer (milestone-2). Script: `scripts/supervised_baseline.py`.
 4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
     version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
+4i. **Fine-tuning on the 908 (external review suggestion) — TESTED 30 Nov, negative result: keep it closed.**
+    QLoRA Qwen2.5-7B on all 908 train papers reaches only **C1 0.2914** after fixing three bugs (target
+    truncation, seq budget, missing chat template at inference): below Llama-8B prompted (0.3671) and far
+    below the zero-call TF-IDF classifier (0.5046). 908 examples are too few for format+conventions; the
+    prompt+retrieval architecture and the statistical baseline both dominate. To revisit only with a much
+    larger corpus or a bigger base model. Scripts: `scripts/build_sft_dataset.py`,
+    `scripts/finetune_lora_sft.py`, `scripts/eval_finetuned_dev.py`, `scripts/gruenau_full_ft.sh`.
 4h. **Milestone-2 experiments (external review):** level specialist detector (evidence-type
     classification without confidence over-firing) and an OOF-trained per-field decision layer
     replacing the hand rules. Both need train-subset LLM predictions (quota) and variance-aware
