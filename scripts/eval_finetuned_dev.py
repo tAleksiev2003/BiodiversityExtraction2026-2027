@@ -106,7 +106,11 @@ def main() -> None:
     for i, zid in enumerate(pilot, 1):
         text = route_text(zid)
         prompt = INSTRUCTION.replace("__TEXT__", text)
-        ids_in = tokenizer(prompt, return_tensors="pt").to(model.device)
+        # gaping pitfall: training used the chat template, so inference must too
+        templated = tokenizer.apply_chat_template(
+            [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
+        )
+        ids_in = tokenizer(templated, return_tensors="pt").to(model.device)
         with torch.no_grad():
             out = model.generate(
                 **ids_in,
@@ -115,6 +119,8 @@ def main() -> None:
                 pad_token_id=tokenizer.eos_token_id,
             )
         raw = tokenizer.decode(out[0][ids_in["input_ids"].shape[1]:], skip_special_tokens=True)
+        with (out_dir / "raw_generations.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"id": zid, "raw": raw}, ensure_ascii=False) + "\n")
         raw = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
         match = re.search(r"\{.*", raw, flags=re.S)
         repaired = ""
