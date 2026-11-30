@@ -81,6 +81,7 @@ run with all 9 per-field F1 scores. Table 2 lists every run across all architect
 | 71 | SAIA / DeepSeek-4.1 | GROBID | `--detox-rag` | **0.5399** | 0.4153 | 0.4260 | 0.796 | 0.372 | 0.571 | 0.384 | 0.576 | 0.291 | 0.269 | 0.311 | 0.167 | `llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox` |
 | 72 | HU / hu-reasoning | AutoParser | `--full-text --focus-prompt` | **0.5351** | 0.3609 | 0.3207 | 0.796 | 0.376 | 0.583 | 0.407 | 0.513 | 0.201 | 0.162 | 0.149 | 0.061 | `llm_rag_sections_hu_hu-reasoning_autoparser_full_focus` |
 | 73 | HU / hu-reasoning | AutoParser | `--self-check-reasoning --per-label-quotes` | **0.5304** | 0.3876 | 0.3910 | 0.730 | 0.234 | 0.617 | 0.517 | 0.554 | 0.277 | 0.265 | 0.187 | 0.109 | `llm_rag_sections_hu_hu-reasoning_autoparser_s5_plq` |
+| 74 | Other | PyMuPDF | `llm rag sections saia meta-llama-3.1-8b-instruct autoparser --clean-taxa --v4-prompt --bilingual-knn` | **0.3671** | 0.2239 | 0.2536 | 0.639 | 0.148 | 0.532 | 0.267 | 0.250 | 0.055 | 0.032 | 0.093 | 0.000 | `llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn` |
 
 ## 2. Best score per metric / field (where does what work best?)
 
@@ -188,9 +189,10 @@ run with all 9 per-field F1 scores. Table 2 lists every run across all architect
 | 83 | llm_sections_parallel_saia_glm-5.3-flash_en | Sections experiment (parallel, EN) | **0.4285** | 0.2920 | 0.2989 | 46716s | 42 | `architectures/llm_sections_parallel_saia_glm-5.3-flash_en` |
 | 84 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4056** | 0.2740 | 0.3112 | 7252s | 42 | `architectures/llm_parallel_chunking_saia_mistral-large-4-1t-a52b` |
 | 85 | llm_sections_parallel_saia_deepseek-v4.1-flash-1017_en | Sections experiment (parallel, EN) | **0.3887** | 0.2685 | 0.2797 | 13080s | 42 | `architectures/llm_sections_parallel_saia_deepseek-v4.1-flash-1017_en` |
-| 86 | llm_sections_parallel_hu_hu-reasoning_de | Sections experiment (parallel, DE) | **0.2498** | 0.2210 | 0.2191 | 13734s | 42 | `architectures/llm_sections_parallel_hu_hu-reasoning_de` |
-| 87 | llm_sections_sequential_hu_hu-reasoning_en | Sections experiment (sequential, EN) | **0.1629** | 0.1035 | 0.1360 | 12525s | 42 | `architectures/llm_sections_sequential_hu_hu-reasoning_en` |
-| 88 | llm_sections_parallel_saia_mistral-large-4-1t-a52b_en | Sections experiment (parallel, EN) | **0.1490** | 0.0929 | 0.1181 | 55705s | 42 | `architectures/llm_sections_parallel_saia_mistral-large-4-1t-a52b_en` |
+| 86 | Other | Architecture 3 (RAG sections) | **0.3671** | 0.2239 | 0.2536 | 1802s | 42 | `architectures/llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn` |
+| 87 | llm_sections_parallel_hu_hu-reasoning_de | Sections experiment (parallel, DE) | **0.2498** | 0.2210 | 0.2191 | 13734s | 42 | `architectures/llm_sections_parallel_hu_hu-reasoning_de` |
+| 88 | llm_sections_sequential_hu_hu-reasoning_en | Sections experiment (sequential, EN) | **0.1629** | 0.1035 | 0.1360 | 12525s | 42 | `architectures/llm_sections_sequential_hu_hu-reasoning_en` |
+| 89 | llm_sections_parallel_saia_mistral-large-4-1t-a52b_en | Sections experiment (parallel, EN) | **0.1490** | 0.0929 | 0.1181 | 55705s | 42 | `architectures/llm_sections_parallel_saia_mistral-large-4-1t-a52b_en` |
 
 ## 4. Offline router & consensus reference values (0 API calls)
 
