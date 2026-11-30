@@ -63,7 +63,7 @@ def main() -> None:
         args.model,
         quantization_config=quant,
         torch_dtype=torch.bfloat16,
-        device_map="auto",
+        device_map={"": 0},  # single GPU: TRL training breaks on multi-GPU sharding
         attn_implementation="sdpa",
     )
     tokenizer = AutoTokenizer.from_pretrained(args.model)

@@ -38,6 +38,9 @@ snapshot_download("Qwen/Qwen2.5-7B-Instruct")
 print("model present")
 PY
 
+free_gpu=$(nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits | sort -t, -k2 -n | head -1 | cut -d, -f1)
+export CUDA_VISIBLE_DEVICES=$free_gpu
+echo "using GPU $free_gpu"
 echo "=== [3/4] train QLoRA on pilot_50 ==="
 if [ ! -f "$SFT/out/pilot_adapter/adapter_model.safetensors" ]; then
   cd "$CODE"

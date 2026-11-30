@@ -80,11 +80,11 @@ def main() -> None:
     best = load_jsonl_by_id(Path(best_hits[0])) if best_hits else None
 
     print(f"loading {args.base} + adapter {args.adapter}")
-    tokenizer = AutoTokenizer.from_pretrained(args.adapter)
+    tokenizer = AutoTokenizer.from_pretrained(args.base)  # adapter holds weights only
     model = AutoModelForCausalLM.from_pretrained(
         args.base,
         torch_dtype=torch.bfloat16,
-        device_map="auto",
+        device_map={"": 0},
     )
     model = PeftModel.from_pretrained(model, args.adapter)
     model.eval()
