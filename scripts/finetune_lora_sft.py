@@ -79,31 +79,37 @@ def main() -> None:
 
     dataset = load_dataset("json", data_files=args.data, split="train")
 
-    config = SFTConfig(
-        output_dir=args.out,
-        num_train_epochs=args.epochs,
-        learning_rate=args.lr,
-        lr_scheduler_type="cosine",
-        warmup_ratio=0.1,
-        per_device_train_batch_size=2,
-        gradient_accumulation_steps=8,
-        bf16=True,
-        gradient_checkpointing=True,
-        max_seq_length=args.max_len,
-        packing=False,
-        logging_steps=5,
-        save_strategy="no",
-        report_to=[],
-        seed=42,
-    )
+    # TRL moves/rejects training arguments between versions — filter every kwarg
+    # against the installed SFTConfig signature instead of hardcoding them.
+    import inspect
 
-    trainer = SFTTrainer(
-        model=model,
-        train_dataset=dataset,
-        peft_config=lora,
-        tokenizer=tokenizer,
-        args=config,
-    )
+    accepted = inspect.signature(SFTConfig.__init__).parameters
+    config_kwargs = {
+        "output_dir": args.out,
+        "num_train_epochs": args.epochs,
+        "learning_rate": args.lr,
+        "lr_scheduler_type": "cosine",
+        "warmup_ratio": 0.1,
+        "per_device_train_batch_size": 2,
+        "gradient_accumulation_steps": 8,
+        "bf16": True,
+        "gradient_checkpointing": True,
+        "max_seq_length": args.max_len,
+        "packing": False,
+        "logging_steps": 5,
+        "save_strategy": "no",
+        "report_to": [],
+        "seed": 42,
+    }
+    config = SFTConfig(**{k: v for k, v in config_kwargs.items() if k in accepted})
+
+    trainer_kwargs = {"model": model, "train_dataset": dataset, "peft_config": lora, "args": config}
+    trainer_sig = inspect.signature(SFTTrainer.__init__).parameters
+    if "tokenizer" in trainer_sig:
+        trainer_kwargs["tokenizer"] = tokenizer
+    elif "processing_class" in trainer_sig:
+        trainer_kwargs["processing_class"] = tokenizer
+    trainer = SFTTrainer(**trainer_kwargs)
     trainer.train()
     trainer.save_model(args.out)  # saves the adapter
     tokenizer.save_pretrained(args.out)
