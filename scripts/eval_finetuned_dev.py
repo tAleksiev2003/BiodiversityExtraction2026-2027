@@ -96,7 +96,7 @@ def main() -> None:
             root / f"data/parsed_text/dev/{zid}.txt",
         ):
             if cand.exists():
-                return cand.read_text(errors="ignore")[:16000]
+                return cand.read_text(errors="ignore")[:12000]
         return ""
 
     from collections import Counter  # noqa: E402

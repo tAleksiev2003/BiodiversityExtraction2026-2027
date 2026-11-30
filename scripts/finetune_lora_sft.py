@@ -46,7 +46,7 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--lr", type=float, default=2e-4)
-    parser.add_argument("--max-len", type=int, default=8192)
+    parser.add_argument("--max-len", type=int, default=12288)
     parser.add_argument("--no-qlora", action="store_true", help="full bf16 LoRA instead of 4-bit (needs more VRAM)")
     args = parser.parse_args()
 

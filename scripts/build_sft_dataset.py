@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 SEED = 42
-MAX_CHARS = 16000
+MAX_CHARS = 12000
 HELDOUT = 30
 PILOT = 50
 
