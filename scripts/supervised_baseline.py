@@ -152,7 +152,8 @@ def main() -> None:
         kf = KFold(n_splits=N_FOLDS, shuffle=True, random_state=SEED)
         for tr_idx, te_idx in kf.split(Y):
             clf = OneVsRestClassifier(LogisticRegression(max_iter=2000, solver="liblinear"), n_jobs=4)
-            clf.fit(Y[tr_idx].astype(float) is not None and X_train[tr_idx], Y[tr_idx])
+            # contiguous copies: joblib parallel chokes on sliced views (WRITEBACKIFCOPY)
+            clf.fit(X_train[tr_idx], np.ascontiguousarray(Y[tr_idx], dtype=float))
             oof[te_idx] = clf.predict_proba(X_train[te_idx])
         return oof
 
