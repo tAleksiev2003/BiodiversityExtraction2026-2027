@@ -193,6 +193,8 @@ def main() -> None:
                 rec[parent].extend(f"__CAT__{v}" for v in picked)
             elif key in ("ecosystem_type.term", "service.term"):
                 rec[parent].extend(f"__TERM__{v}" for v in picked)
+            elif key == "species_group":
+                rec[parent].extend({"species_group": v} for v in picked)
             else:
                 rec[parent].extend(picked)
         # rebuild pair entries from the __CAT__/__TERM__ markers
@@ -212,7 +214,8 @@ def main() -> None:
                 if pair not in seen:
                     seen.add(pair)
                     rebuilt[parent].append({"category": c, "term": None})
-        rec.update(rebuilt)
+        rec["ecosystem_type"] = rebuilt["ecosystem_type"]
+        rec["ecosystem_service"] = rebuilt["ecosystem_service"]
         clf_preds[zid] = rec
 
     def corpus_eval(record_set) -> tuple[float, float, float]:
