@@ -848,9 +848,12 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
 4d. **Own architecture batch (running on HU, 3 parallel since 28 Nov):** `--german-glossary` (validate7),
     `--field-retrieval` (validate7), `--doc-type-scale` (validate7) — see glossary. Bridge raised to
     3 parallel requests / 30 RPM by decision; SAIA follows later only if the approach pays off.
-4f. **Supervised label priors (external review, adopted next — 0 API calls to build):** multilabel
-    char-n-gram logistic regression trained on the 908 texts + gold, merged with the LLM labels
-    (complementary error profiles; extends the model-robustness finding to weak models).
+4f. **Supervised label priors (external review) — TESTED 30 Nov, verdict: keep as standalone baseline,
+    fusion refuted.** char-n-gram logistic regression on the 908 train texts: **C1 0.5046** alone
+    (beats llama-8B by +13.7 at zero API cost; level F1 0.393 ≈ our LLM's 0.400). Union/backfill
+    merging into any model HURTS (stack1 0.6085 -> 0.5481/0.5533; biknn 0.6102 -> 0.5477/0.5595) —
+    for weak models the classifier should REPLACE the LLM labels, not merge with them; any real fusion
+    needs the calibrated decision layer (milestone-2). Script: `scripts/supervised_baseline.py`.
 4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
     version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
 4h. **Milestone-2 experiments (external review):** level specialist detector (evidence-type
