@@ -61,7 +61,7 @@ def main() -> None:
     parser.add_argument("--adapter", required=True, help="LoRA adapter dir (output of finetune_lora_sft.py)")
     parser.add_argument("--base", default="Qwen/Qwen2.5-7B-Instruct")
     parser.add_argument("--limit", type=int, default=25)
-    parser.add_argument("--max-new", type=int, default=900)
+    parser.add_argument("--max-new", type=int, default=1500)
     parser.add_argument("--out", default=None, help="output dir (default <root>/outputs/ft_eval)")
     args = parser.parse_args()
 
@@ -116,17 +116,20 @@ def main() -> None:
             )
         raw = tokenizer.decode(out[0][ids_in["input_ids"].shape[1]:], skip_special_tokens=True)
         raw = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
-        match = re.search(r"\{.*\}", raw, flags=re.S)
-        if not match:
+        match = re.search(r"\{.*", raw, flags=re.S)
+        repaired = ""
+        rec = None
+        if match:
+            # close truncated JSON objects (generation capped by max_new_tokens)
+            for candidate in (match.group(0), match.group(0) + '"}]}', match.group(0) + "}]}"):
+                try:
+                    rec = json.loads(candidate)
+                    break
+                except json.JSONDecodeError:
+                    repaired = candidate[-80:]
+        if rec is None:
             n_failed += 1
-            print(f"[{i}/{len(pilot)}] {zid}: NO JSON ({len(raw)} chars)")
-            predictions[zid] = {k: [] for k in ("habitat", "biodiversity_level", "ecosystem_type", "taxa", "ecosystem_service")}
-            continue
-        try:
-            rec = json.loads(match.group(0))
-        except json.JSONDecodeError:
-            n_failed += 1
-            print(f"[{i}/{len(pilot)}] {zid}: JSON parse failed")
+            print(f"[{i}/{len(pilot)}] {zid}: JSON repair failed ({len(raw)} chars)")
             predictions[zid] = {k: [] for k in ("habitat", "biodiversity_level", "ecosystem_type", "taxa", "ecosystem_service")}
             continue
         rec.pop("reasoning", None)

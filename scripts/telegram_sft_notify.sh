@@ -10,8 +10,8 @@ set -u
 TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}"
 TELEGRAM_CHAT_ID="${TELEGRAM_CHAT_ID:-}"
 GRUENAU="bekerlen@gruenau9.informatik.hu-berlin.de"
-L="/vol/tmp/bekerlen/BiodiversityExtraction/sft/sft_pilot_setup.log"
-M="/vol/tmp/bekerlen/BiodiversityExtraction/sft/out/ft_eval/metrics.json"
+L="/vol/tmp/bekerlen/BiodiversityExtraction/sft/sft_full.log"
+M="/vol/tmp/bekerlen/BiodiversityExtraction/sft/code/outputs/ft_eval/metrics.json"
 
 if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
   echo "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID fehlen — abbrechen."
@@ -26,7 +26,7 @@ send() {
 send "SFT-Watcher aktiv: ich melde mich, wenn das Fine-Tuning-Pilot (50 Train-Papers + Eval auf 25 Dev) auf gruenau9 durch ist."
 
 while true; do
-  done_line=$(ssh -o BatchMode=yes -o ConnectTimeout=15 "$GRUENAU" "grep -c 'SFT PILOT DONE' $L 2>/dev/null" 2>/dev/null)
+  done_line=$(ssh -o BatchMode=yes -o ConnectTimeout=15 "$GRUENAU" "grep -c 'GRUENAU FULL FT DONE' $L 2>/dev/null" 2>/dev/null)
   if [ "${done_line:-0}" -ge 1 ]; then
     msg=$(ssh -o BatchMode=yes -o ConnectTimeout=15 "$GRUENAU" "python3 -c \"
 import json
