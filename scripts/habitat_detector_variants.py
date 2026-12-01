@@ -43,6 +43,19 @@ EXECUTIVE SUMMARY: Trained per-label habitat detectors (V1/V2/V4, zero API calls
     Printed at the end of the run log and stored per variant in
     outputs/habitat_detectors/<model_id>/<model_id>_metrics.json. See
     outputs/habitat_detectors/COMPARISON.md for the final table including V3.
+    Measured habitat P/R/F1 on Dev-100 (route firstpages, e5-small, train-OOF
+    thresholds; log: outputs/habitat_detectors/run_v1v2v4_firstpages.log):
+    - V1 paper-level OvR LogReg:   0.7280 / 0.6594 / 0.6920 (OOF micro 0.7142)
+    - V2 window union (max):       0.6786 / 0.6884 / 0.6835 (OOF micro 0.7164)
+    - V2 precision-tuned (+0.05):  0.7885 / 0.5942 / 0.6777
+    - V4 LightGBM TF-IDF+lexical:  0.7879 / 0.7174 / 0.7507 (best CPU variant)
+    None reaches the 0.703 TF-IDF-classifier x 0.808-target zone: on first-pages
+    texts the frozen-embedding classifiers plateau at 0.68-0.75. The fine-tuned
+    window transformer V3/V3b/V3c/V3d (scripts/habitat_detector_v3b_window_ft.py,
+    gruenau GPU) reaches 0.7863 -- still below the 0.808 LLM-pipeline target.
+    Diagnosis: Urbane Raeume (OOF F1 ~0.4-0.5) and Boden (~0.5) dominate the
+    error mass for every trained detector; the DS pipeline's edge is precision
+    (0.91 vs <= 0.85) from reading the full document.
 - Usage (on lenlenovo, from repo root):
     .venv/bin/python scripts/habitat_detector_variants.py
     .venv/bin/python scripts/habitat_detector_variants.py --variants v1,v2

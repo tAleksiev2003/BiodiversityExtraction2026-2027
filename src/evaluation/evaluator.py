@@ -322,8 +322,10 @@ def _update_central_comparison_table(run_info: dict[str, Any]) -> None:
     for r in rows:
         sc = r.get("summary_scores", {})
         seed_str = str(r.get("seed")) if r.get("seed") is not None else "deterministic"
+        # Defensive .get() for every key: concurrent runs from other scripts may
+        # write run_info.json files with missing fields.
         lines.append(
-            f"| `{r['model_id']}` | `{r['category']}` | `{seed_str}` | {sc.get('num_evaluated_papers', 100)} "
+            f"| `{r.get('model_id', '?')}` | `{r.get('category', '?')}` | `{seed_str}` | {sc.get('num_evaluated_papers', 100)} "
             f"| **{sc.get('c1_macro_f1', 0.0):.4f}** | {sc.get('c2b_macro_f1', 0.0):.4f} "
             f"| {sc.get('micro_f1', 0.0):.4f} | {r.get('runtime_seconds', 0.0):.3f}s | `{r.get('git_commit', '-')}` |"
         )

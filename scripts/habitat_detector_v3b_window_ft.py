@@ -86,11 +86,22 @@ LR = 3e-5
 WARMUP_RATIO = 0.1
 THRESHOLD_GRID = np.round(np.arange(0.05, 0.96, 0.01), 2)
 TEI_NS = {"tei": "http://www.tei-c.org/ns/1.0"}
-DEV_FALLBACK_DIRS = [
-    ("parsed_text/marker_dev", (".md",)),
-    ("parsed_text/dev_full", ("_full.txt", ".txt")),
-    ("parsed_text/dev", ("_p2.txt",)),
-]
+DEV_FALLBACK_DIRS = {
+    "firstpages": [
+        ("parsed_text/marker_dev", (".md",)),
+        ("parsed_text/dev_full", ("_full.txt", ".txt")),
+        ("parsed_text/dev", ("_p2.txt",)),
+    ],
+    "grobid": [
+        ("parsed_text/grobid_dev", (".tei.xml",)),
+        ("parsed_text/marker_dev", (".md",)),
+        ("parsed_text/dev_full", ("_full.txt", ".txt")),
+    ],
+}
+TRAIN_DIRS = {
+    "firstpages": ("parsed_text/train", ("_p2.txt", ".txt")),
+    "grobid": ("parsed_text/grobid_train", (".tei.xml", ".txt")),
+}
 
 
 # --------------------------------------------------------------------------- data I/O
@@ -124,12 +135,12 @@ def read_paper_text(directory: Path, zid: str, suffixes) -> str | None:
     return None
 
 
-def load_dev_texts(data_root: Path, ids: list[str]) -> tuple[list[str], dict[str, str]]:
-    """Dev route texts with per-paper fallback (marker_dev -> dev_full -> dev)."""
+def load_dev_texts(data_root: Path, ids: list[str], route: str = "firstpages") -> tuple[list[str], dict[str, str]]:
+    """Dev route texts with per-paper fallback (route-dependent directory order)."""
     texts, sources = [], {}
     for zid in ids:
         found = None
-        for dir_spec, suffixes in DEV_FALLBACK_DIRS:
+        for dir_spec, suffixes in DEV_FALLBACK_DIRS[route]:
             hit = read_paper_text(data_root / dir_spec, zid, suffixes)
             if hit:
                 found = (hit[:MAX_CHARS], Path(dir_spec).name)
@@ -143,14 +154,15 @@ def load_dev_texts(data_root: Path, ids: list[str]) -> tuple[list[str], dict[str
     return texts, sources
 
 
-def load_train_texts(data_root: Path, ids: list[str]) -> tuple[list[str], dict[str, str]]:
-    """Train first-pages route texts (<id>_p2.txt), capped at MAX_CHARS."""
+def load_train_texts(data_root: Path, ids: list[str], route: str = "firstpages") -> tuple[list[str], dict[str, str]]:
+    """Train route texts (first-pages _p2.txt or GROBID TEI), capped at MAX_CHARS."""
+    dir_spec, suffixes = TRAIN_DIRS[route]
     texts, sources = [], {}
     for zid in ids:
-        hit = read_paper_text(data_root / "parsed_text" / "train", zid, ("_p2.txt", ".txt"))
+        hit = read_paper_text(data_root / dir_spec, zid, suffixes)
         if hit:
             texts.append(hit[:MAX_CHARS])
-            sources[zid] = "train(firstpages)"
+            sources[zid] = f"train({route})"
         else:
             texts.append("")
             sources[zid] = "missing"
@@ -428,11 +440,15 @@ def per_label_prf(scores: np.ndarray, labels: np.ndarray, thresholds):
 
 
 def main() -> None:
-    global EPOCHS, BATCH_SIZE, MODEL_ID
+    global EPOCHS, BATCH_SIZE, MODEL_ID, MAX_CHARS
     parser = argparse.ArgumentParser(description="V3b window-level fine-tuned habitat detector.")
     parser.add_argument("--data-root", default="data/habitat_bundle")
     parser.add_argument("--out-root", default="out/habitat_detectors")
     parser.add_argument("--model-id", default="hab_v3b_e5_ft_window_union_firstpages")
+    parser.add_argument("--route", choices=["firstpages", "grobid"], default="firstpages",
+                        help="Text route for train AND dev (default firstpages).")
+    parser.add_argument("--max-chars", type=int, default=MAX_CHARS,
+                        help="Per-paper text char cap (8k default; grobid route allows more).")
     parser.add_argument("--backbone", default=MODEL_ID,
                         help="HF backbone id (e.g. intfloat/multilingual-e5-base for V3c).")
     parser.add_argument("--epochs", type=int, default=EPOCHS)
@@ -441,6 +457,7 @@ def main() -> None:
 
     EPOCHS, BATCH_SIZE = args.epochs, args.batch_size
     MODEL_ID = args.backbone
+    MAX_CHARS = args.max_chars
 
     import torch
     from transformers import AutoTokenizer
@@ -460,8 +477,8 @@ def main() -> None:
                .read_text(encoding="utf-8").splitlines() if l.strip()]
     train_ids = sorted(train_gold.keys())
     Y_train = paper_label_matrix(train_gold, train_ids)
-    train_texts, train_sources = load_train_texts(data_root, train_ids)
-    dev_texts, dev_sources = load_dev_texts(data_root, dev_ids)
+    train_texts, train_sources = load_train_texts(data_root, train_ids, route=args.route)
+    dev_texts, dev_sources = load_dev_texts(data_root, dev_ids, route=args.route)
     print(f"[v3b] train {len(train_ids)} papers (label sum {int(Y_train.sum())}) | "
           f"dev {len(dev_ids)} papers", flush=True)
 
@@ -565,7 +582,7 @@ def main() -> None:
         "runtime_seconds": round(runtime, 1),
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "host": platform.node(),
-        "train_papers": len(train_ids), "route": "firstpages",
+        "train_papers": len(train_ids), "route": args.route,
         "provider": "local GPU gruenau (A100)",
         "dev_ptuned": {"precision": round(p_t, 4), "recall": round(r_t, 4), "f1": round(f1_t, 4)},
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
