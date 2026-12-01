@@ -851,6 +851,100 @@ def _union_merge_predictions(preds: list[dict[str, Any]]) -> dict[str, Any]:
     return merged
 
 
+def _numbered_enum_str(values: list[str]) -> str:
+    """Formats enum values as 1-based indexed options: `[1] val1, [2] val2, ...`."""
+    return ", ".join(f"[{i}] {v}" for i, v in enumerate(values, 1))
+
+
+def _resolve_enum_index(val: Any, allowed: list[str]) -> str | None:
+    """Maps a 1-based integer (or numeric string) to an official enum string; tolerates raw strings."""
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return allowed[val - 1] if 1 <= val <= len(allowed) else None
+    if isinstance(val, str):
+        s = val.strip()
+        if not s:
+            return None
+        if s.isdigit():
+            idx = int(s)
+            return allowed[idx - 1] if 1 <= idx <= len(allowed) else None
+        return s
+    return None
+
+
+def decode_indexed_labels(raw_pred: dict[str, Any], field_spec: dict[str, Any]) -> dict[str, Any]:
+    """Maps 1-based enum indices in flat `labels` back to official strings before quote verification."""
+    if not isinstance(raw_pred, dict) or not isinstance(raw_pred.get("labels"), list):
+        return raw_pred
+    hab_vals = field_spec["habitat"]["values"]
+    lvl_vals = field_spec["biodiversity_level"]["values"]
+    ecat_vals = field_spec["ecosystem_type"]["subfields"]["category"]["values"]
+    eterm_vals = field_spec["ecosystem_type"]["subfields"]["term"]["values"]
+    grp_vals = field_spec["taxa"]["subfields"]["species_group"]["values"]
+    scat_vals = field_spec["ecosystem_service"]["subfields"]["category"]["values"]
+    sterm_vals = field_spec["ecosystem_service"]["subfields"]["term"]["values"]
+
+    decoded_labels: list[dict[str, Any]] = []
+    for item in raw_pred["labels"]:
+        if not isinstance(item, dict):
+            continue
+        fld = item.get("field")
+        new_item = dict(item)
+        if fld == "habitat":
+            raw_v = item.get("value")
+            if isinstance(raw_v, list):
+                for sub_v in raw_v:
+                    resolved = _resolve_enum_index(sub_v, hab_vals)
+                    if resolved:
+                        sub_item = dict(new_item)
+                        sub_item["value"] = resolved
+                        decoded_labels.append(sub_item)
+                continue
+            resolved = _resolve_enum_index(raw_v, hab_vals)
+            if not resolved:
+                continue
+            new_item["value"] = resolved
+        elif fld == "biodiversity_level":
+            raw_v = item.get("value")
+            if isinstance(raw_v, list):
+                for sub_v in raw_v:
+                    resolved = _resolve_enum_index(sub_v, lvl_vals)
+                    if resolved:
+                        sub_item = dict(new_item)
+                        sub_item["value"] = resolved
+                        decoded_labels.append(sub_item)
+                continue
+            resolved = _resolve_enum_index(raw_v, lvl_vals)
+            if not resolved:
+                continue
+            new_item["value"] = resolved
+        elif fld == "ecosystem_type":
+            cat = _resolve_enum_index(item.get("category"), ecat_vals)
+            term = _resolve_enum_index(item.get("term"), eterm_vals)
+            if not cat and not term:
+                continue
+            new_item["category"] = cat
+            new_item["term"] = term
+        elif fld == "ecosystem_service":
+            cat = _resolve_enum_index(item.get("category"), scat_vals)
+            term = _resolve_enum_index(item.get("term"), sterm_vals)
+            if not cat and not term:
+                continue
+            new_item["category"] = cat
+            new_item["term"] = term
+        elif fld == "taxa":
+            sg = _resolve_enum_index(item.get("species_group"), grp_vals)
+            if not sg:
+                continue
+            new_item["species_group"] = sg
+        decoded_labels.append(new_item)
+
+    out = dict(raw_pred)
+    out["labels"] = decoded_labels
+    return out
+
+
 def parse_and_verify_flat_labels(
     raw_pred: dict[str, Any],
     source_text: str,
@@ -1007,6 +1101,7 @@ def build_v4_user_prompt(
     doc_type_scale: bool = False,
     habitat_all: bool = False,
     habitat_per_label: bool = False,
+    index_enums: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1019,11 +1114,41 @@ def build_v4_user_prompt(
         budget_per_sec = max(2500, max_total_chars // max(1, len(sections)))
         doc_text = "\n\n".join(f"### SECTION: {s['section_name']}\n{s['text'][:budget_per_sec]}" for s in sections)
 
-    hab_vals = json.dumps(field_spec["habitat"]["values"], ensure_ascii=False)
-    lvl_vals = json.dumps(field_spec["biodiversity_level"]["values"], ensure_ascii=False)
-    grp_vals = json.dumps(field_spec["taxa"]["subfields"]["species_group"]["values"], ensure_ascii=False)
-    srv_cats = json.dumps(field_spec["ecosystem_service"]["subfields"]["category"]["values"], ensure_ascii=False)
-    srv_terms = json.dumps(field_spec["ecosystem_service"]["subfields"]["term"]["values"], ensure_ascii=False)
+    hab_list = field_spec["habitat"]["values"]
+    lvl_list = field_spec["biodiversity_level"]["values"]
+    grp_list = field_spec["taxa"]["subfields"]["species_group"]["values"]
+    srv_cat_list = field_spec["ecosystem_service"]["subfields"]["category"]["values"]
+    srv_term_list = field_spec["ecosystem_service"]["subfields"]["term"]["values"]
+    ecat_list = field_spec["ecosystem_type"]["subfields"]["category"]["values"]
+    eterm_list = field_spec["ecosystem_type"]["subfields"]["term"]["values"]
+
+    if index_enums:
+        hab_vals = _numbered_enum_str(hab_list)
+        lvl_vals = _numbered_enum_str(lvl_list)
+        grp_vals = _numbered_enum_str(grp_list)
+        srv_cats = _numbered_enum_str(srv_cat_list)
+        srv_terms = _numbered_enum_str(srv_term_list)
+        ecat_idx = {v: i for i, v in enumerate(ecat_list, 1)}
+        eterm_idx = {v: i for i, v in enumerate(eterm_list, 1)}
+        eco_lines = []
+        for raw_line in eco_category_map_str.splitlines():
+            if raw_line.startswith("- ") and ": " in raw_line:
+                cat_name, terms_json = raw_line[2:].split(": ", 1)
+                c_i = ecat_idx.get(cat_name.strip())
+                try:
+                    t_names = json.loads(terms_json)
+                except Exception:
+                    t_names = []
+                t_str = ", ".join(f"[{eterm_idx[t]}] {t}" for t in t_names if t in eterm_idx)
+                eco_lines.append(f"- [{c_i}] {cat_name}: {t_str}")
+        eco_block_str = "\n".join(eco_lines) if eco_lines else eco_category_map_str
+    else:
+        hab_vals = json.dumps(hab_list, ensure_ascii=False)
+        lvl_vals = json.dumps(lvl_list, ensure_ascii=False)
+        grp_vals = json.dumps(grp_list, ensure_ascii=False)
+        srv_cats = json.dumps(srv_cat_list, ensure_ascii=False)
+        srv_terms = json.dumps(srv_term_list, ensure_ascii=False)
+        eco_block_str = eco_category_map_str
     examples_str = format_v4_examples(few_shot_examples)
     title = str(rec.get("bibtex_title") or "").strip()
 
@@ -1070,9 +1195,15 @@ def build_v4_user_prompt(
     hab_line = f"1. habitat (choose 0..n): {hab_vals}\n"
     r10 = ""
     if habitat_per_label:
-        hab_blocks = "\n".join(
-            f"   - {v} ({HABITAT_DEFINITIONS.get(v, '')})" for v in field_spec["habitat"]["values"]
-        )
+        if index_enums:
+            hab_blocks = "\n".join(
+                f"   - [{i}] {v} ({HABITAT_DEFINITIONS.get(v, '')})"
+                for i, v in enumerate(hab_list, 1)
+            )
+        else:
+            hab_blocks = "\n".join(
+                f"   - {v} ({HABITAT_DEFINITIONS.get(v, '')})" for v in hab_list
+            )
         hab_line = (
             "1. habitat: decide EACH of the six values independently, one by one; the "
             "default verdict is NO:\n" + hab_blocks + "\n"
@@ -1112,12 +1243,39 @@ def build_v4_user_prompt(
             "still applies.\n"
         )
 
+    r11 = ""
+    output_struct = (
+        '{"reasoning": "S1: ... S2: ... S3: ... S4: ... S5: ...", "labels": ['
+        '{"field": "habitat", "value": "<allowed>", "quote": "<verbatim quote>"}, '
+        '{"field": "ecosystem_type", "category": "<allowed>", "term": "<allowed or null>", "quote": "<verbatim quote>"}, '
+        '{"field": "biodiversity_level", "value": "<allowed>", "quote": "<verbatim quote>"}, '
+        '{"field": "taxa", "species_group": "<allowed>", "scientific_name": "<name or null>", "german_name": "<name or null>", "collective_term": false, "quote": "<verbatim quote>"}, '
+        '{"field": "ecosystem_service", "category": "<allowed>", "term": "<allowed or null>", "quote": "<verbatim quote>"}'
+        "]}\n\n"
+    )
+    if index_enums:
+        r11 = (
+            "R11 Index decoding: Answer enum fields (habitat value, ecosystem_type category/term, "
+            "biodiversity_level value, taxa species_group, ecosystem_service category/term) with "
+            "integer indices into the numbered lists above (or null for optional term); "
+            "scientific/german taxa names remain free text. Copy nothing.\n"
+        )
+        output_struct = (
+            '{"reasoning": "S1: ... S2: ... S3: ... S4: ... S5: ...", "labels": ['
+            '{"field": "habitat", "value": 1, "quote": "<verbatim quote>"}, '
+            '{"field": "ecosystem_type", "category": 2, "term": 14, "quote": "<verbatim quote>"}, '
+            '{"field": "biodiversity_level", "value": 1, "quote": "<verbatim quote>"}, '
+            '{"field": "taxa", "species_group": 3, "scientific_name": "<name or null>", "german_name": "<name or null>", "collective_term": false, "quote": "<verbatim quote>"}, '
+            '{"field": "ecosystem_service", "category": 1, "term": 5, "quote": "<verbatim quote>"}'
+            "]}\n\n"
+        )
+
     return (
         f"## Task\nRead the text below (Title: {title}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
         f"## Fields\n"
         f"{hab_line}"
-        f"2. ecosystem_type (choose 0..n pairs of category and term; term must belong to its category):\n{eco_category_map_str}\n"
+        f"2. ecosystem_type (choose 0..n pairs of category and term; term must belong to its category):\n{eco_block_str}\n"
         f"3. biodiversity_level (choose 0..n): {lvl_vals}\n"
         f"4. taxa (0..n entries): species_group (choose 1): {grp_vals}; plus scientific_name and german_name (rule R7).\n"
         f"5. ecosystem_service (choose 0..n pairs; term is optional):\n"
@@ -1133,6 +1291,7 @@ def build_v4_user_prompt(
         f"{r7}"
         f"{r9}"
         f"{r10}"
+        f"{r11}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1142,13 +1301,7 @@ def build_v4_user_prompt(
         "S5 Self-check: verify allowed list, exact quote, main subject (R3); drop failures.\n\n"
         + doc_type_note +
         "## Output structure\n"
-        '{"reasoning": "S1: ... S2: ... S3: ... S4: ... S5: ...", "labels": ['
-        '{"field": "habitat", "value": "<allowed>", "quote": "<verbatim quote>"}, '
-        '{"field": "ecosystem_type", "category": "<allowed>", "term": "<allowed or null>", "quote": "<verbatim quote>"}, '
-        '{"field": "biodiversity_level", "value": "<allowed>", "quote": "<verbatim quote>"}, '
-        '{"field": "taxa", "species_group": "<allowed>", "scientific_name": "<name or null>", "german_name": "<name or null>", "collective_term": false, "quote": "<verbatim quote>"}, '
-        '{"field": "ecosystem_service", "category": "<allowed>", "term": "<allowed or null>", "quote": "<verbatim quote>"}'
-        "]}\n\n"
+        + output_struct +
         "## How the database labelled similar documents (training examples)\n"
         f"{examples_str}\n\n"
         + (LEVEL_FOLD_BLOCK + "\n\n" if level_fold else "")
@@ -1225,6 +1378,7 @@ def main() -> None:
     parser.add_argument("--v4-prompt", action="store_true", help="Use Minh Anh's cohesive prompt v4 + compact k=3 examples + 3-60w quote check")
     parser.add_argument("--bilingual-knn", action="store_true", help="Use bilingual char_wb 3-5 TF-IDF retrieval without stripping taxa")
     parser.add_argument("--raw-fulltext", action="store_true", help="Unfiltered full AutoParser text in 1 call + strict exact-enum normalization")
+    parser.add_argument("--index-enums", action="store_true", help="Number enum lists in v4 prompt and decode returned integer indices")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1331,6 +1485,7 @@ def main() -> None:
         "_dtsc" if args.doc_type_scale else "",
         "_haball" if args.habitat_all else "",
         "_habpl" if args.habitat_per_label else "",
+        "_idx" if args.index_enums else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1409,6 +1564,7 @@ def main() -> None:
                     doc_type_scale=args.doc_type_scale,
                     habitat_all=args.habitat_all,
                     habitat_per_label=args.habitat_per_label,
+                    index_enums=args.index_enums,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -1428,6 +1584,8 @@ def main() -> None:
                 )
             raw_out = client.chat(system_prompt, user_prompt)
             parsed = extract_json_block(raw_out) or {}
+            if args.index_enums:
+                parsed = decode_indexed_labels(parsed, field_spec)
             if args.per_label_quotes or args.v4_prompt:
                 parsed = parse_and_verify_flat_labels(
                     parsed, part_text, verify_quotes=not isinstance(client, DryRunMockClient)
