@@ -172,3 +172,70 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def recovery_pass() -> None:
+    """Second pass: smarter fetch for dl_fail/no_match entries recorded in the manifest."""
+    import urllib.parse as up
+    manifest = OUT / "manifest.jsonl"
+    rows = [json.loads(l) for l in manifest.read_text().splitlines() if l.strip()]
+    by_id = {r["id"]: r for r in rows}
+    stats = {"recovered": 0, "still_fail": 0, "s2_matched": 0, "s2_oa": 0}
+    for idx, r in enumerate(rows, 1):
+        zid = r["id"]
+        dest = PDF_DIR / f"{zid}.pdf"
+        if dest.exists():
+            continue
+        # (a) dl_fail: retry unpaywall but only accept url_for_pdf; S2 as second chance
+        if r.get("status") == "dl_fail" and r.get("doi"):
+            oa = unpaywall_oa(r["doi"])
+            ufp = None
+            if oa:
+                u = fetch_json(f"https://api.unpaywall.org/v2/{up.quote(r['doi'])}?email={UNPAYWALL_EMAIL}")
+                loc = (u or {}).get("best_oa_location") or {}
+                ufp = loc.get("url_for_pdf")
+            for url in filter(None, (ufp, (by_id[zid].get("s2_oa") if isinstance(by_id[zid].get("s2_oa"), str) else None))):
+                if url and download(url, dest):
+                    r["status"], r["recovered_via"] = "downloaded", url[:120]
+                    stats["recovered"] += 1
+                    break
+            else:
+                # S2 openAccessPdf as third chance for dl_fail
+                q = up.quote(r["title"])
+                s2 = fetch_json(f"https://api.semanticscholar.org/graph/v1/paper/search/match?query={q}&fields=title,externalIds,openAccessPdf")
+                m = ((s2 or {}).get("data") or [None])[0]
+                oa2 = ((m or {}).get("openAccessPdf") or {}).get("url") if m else None
+                if oa2 and download(oa2, dest):
+                    r["status"], r["recovered_via"] = "downloaded", oa2[:120]
+                    r["s2_oa"] = oa2[:200]
+                    stats["recovered"] += 1
+                else:
+                    stats["still_fail"] += 1
+            time.sleep(SLEEP_DOWNLOAD)
+        # (b) no_match: S2 retry with backoff-friendly pacing
+        elif r.get("status") == "no_match":
+            q = up.quote(r["title"])
+            s2 = fetch_json(f"https://api.semanticscholar.org/graph/v1/paper/search/match?query={q}&fields=title,externalIds,openAccessPdf")
+            m = ((s2 or {}).get("data") or [None])[0]
+            if m and difflib.SequenceMatcher(None, norm_title(r["title"]), norm_title(m.get("title") or "")).ratio() >= 0.80:
+                ext = m.get("externalIds") or {}
+                r["doi"] = ext.get("DOI") or r.get("doi")
+                oa2 = (m.get("openAccessPdf") or {}).get("url")
+                stats["s2_matched"] += 1
+                if oa2 and download(oa2, dest):
+                    r["status"], r["s2_oa"] = "downloaded", oa2[:200]
+                    stats["recovered"] += 1
+                else:
+                    r["status"], r["s2_oa"] = "no_oa_s2", (oa2 or "")[:200]
+                    stats["s2_oa"] += 1
+            time.sleep(max(SLEEP_LOOKUP, 4))
+        if idx % 50 == 0:
+            print(f"[{idx}/{len(rows)}] {stats}", flush=True)
+            manifest.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in rows) + "\n")
+    manifest.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in rows) + "\n")
+    print("RECOVERY FINAL:", stats)
+
+
+if __name__ == "__main__":
+    main()
+    recovery_pass()
