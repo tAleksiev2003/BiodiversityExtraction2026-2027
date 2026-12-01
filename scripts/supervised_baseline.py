@@ -25,16 +25,30 @@ EXECUTIVE SUMMARY: Supervised TF-IDF label-prior baseline (external review propo
     Printed: classifier-only per-field scores on dev_100 (unseen), plus merge
     variants (union / empty-field backfill) with llama-8B, stack1-Qwen and
     biknn-DeepSeek predictions. See docs/experiment_log.md for the verdict.
+    First-pages baseline (default dirs): C1 0.5046 / C1+C2b 0.3073 / Micro 0.3521,
+    habitat P/R/F1 0.71/0.70/0.703.
+- Route-text variant (--train-text-dir data/parsed_text/grobid_train):
+    Trains and predicts on the SAME GROBID route texts the LLM pipeline sees
+    (TEI XML converted to plain text) instead of cached first-pages (_p2).
+    Everything else is held constant (same vocabulary support >= 5, same 5-fold
+    OOF threshold search, same vectorizer) so the comparison stays one-factor.
 - Usage (on lenlenovo, from repo root):
     .venv/bin/python scripts/supervised_baseline.py
+    .venv/bin/python scripts/supervised_baseline.py \
+        --train-text-dir data/parsed_text/grobid_train \
+        --dev-text-dir data/parsed_text/grobid_dev \
+        --out-dir outputs/supervised_baseline_route
+    Dev texts fall back per paper: given dirs -> marker_dev -> dev_full -> dev.
 ========================================================================================
 """
 
 from __future__ import annotations
 
+import argparse
 import glob
 import json
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -45,13 +59,26 @@ from sklearn.multiclass import OneVsRestClassifier
 from sklearn.model_selection import KFold
 
 sys.path.insert(0, ".")
-from src.evaluation.evaluator import evaluate_predictions, extract_field_set, load_jsonl_by_id  # noqa: E402
+from src.evaluation.evaluator import (  # noqa: E402
+    evaluate_predictions,
+    extract_field_set,
+    format_report,
+    load_jsonl_by_id,
+)
 
 SEED = 42
 MIN_SUPPORT = 5
 N_FOLDS = 5
 MAX_CHARS = 16000
 THRESHOLDS = [round(0.10 + 0.05 * i, 2) for i in range(17)]
+
+TEI_NS = {"tei": "http://www.tei-c.org/ns/1.0"}
+# File name patterns tried per paper id, in order: cached first-pages text
+# (_p2.txt), plain dumps, full-page dumps, GROBID TEI XML (route texts) and
+# Marker markdown.
+TEXT_SUFFIXES = ("_p2.txt", ".txt", "_full.txt", ".tei.xml", ".md")
+# Per-paper fallback directories for dev texts when --dev-text-dir is given.
+DEV_FALLBACK_DIRS = ("data/parsed_text/marker_dev", "data/parsed_text/dev_full", "data/parsed_text/dev")
 
 FIELDS = {
     "habitat": ("habitat", None),
@@ -74,22 +101,58 @@ def field_values(rec: dict, key: str) -> set[str]:
     return extract_field_set(rec, f"{parent}.{child}" if child else parent)
 
 
+def tei_to_text(path: Path) -> str | None:
+    """
+    Extracts plain text from a GROBID TEI XML file: abstract + all body sections,
+    whitespace-normalized the same way the LLM chunking pipeline does it.
+    """
+    try:
+        root = ET.fromstring(path.read_text(errors="ignore"))
+    except ET.ParseError:
+        return None
+    parts: list[str] = []
+    abstract_el = root.find(".//tei:profileDesc/tei:abstract", TEI_NS)
+    if abstract_el is not None:
+        parts.append(" ".join("".join(abstract_el.itertext()).split()))
+    for div in root.findall(".//tei:body/tei:div", TEI_NS):
+        parts.append(" ".join("".join(div.itertext()).split()))
+    if not parts:  # unusual TEI without body divs: take the whole text element
+        text_el = root.find(".//tei:text", TEI_NS)
+        if text_el is not None:
+            parts.append(" ".join("".join(text_el.itertext()).split()))
+    return " ".join(p for p in parts if p).strip() or None
+
+
 def read_text(directory: Path, zid: str) -> str | None:
-    for name in (f"{zid}_p2.txt", f"{zid}.txt"):
-        path = directory / name
-        if path.exists():
-            return path.read_text(errors="ignore")[:MAX_CHARS]
+    """Loads the route text for one paper, trying all known file name patterns."""
+    for suffix in TEXT_SUFFIXES:
+        path = directory / f"{zid}{suffix}"
+        if not path.exists():
+            continue
+        if suffix == ".tei.xml":
+            text = tei_to_text(path)
+        else:
+            text = path.read_text(errors="ignore")
+        if text:
+            return text[:MAX_CHARS]
     return None
 
 
-def load_split(train_dir: Path, ids: list[str]) -> tuple[list[str], list[str]]:
-    kept, docs = [], []
+def load_split(dirs: list[Path], ids: list[str]) -> tuple[list[str], list[str], dict[str, str]]:
+    """
+    Loads texts for the given ids; per paper the first directory that has a file
+    wins (per-paper fallback). Returns kept ids, docs and the source dir per id.
+    """
+    kept, docs, sources = [], [], {}
     for zid in ids:
-        text = read_text(train_dir, zid)
-        if text is not None:
-            kept.append(zid)
-            docs.append(text)
-    return kept, docs
+        for directory in dirs:
+            text = read_text(directory, zid)
+            if text is not None:
+                kept.append(zid)
+                docs.append(text)
+                sources[zid] = str(directory)
+                break
+    return kept, docs, sources
 
 
 def build_vocab() -> dict[str, list[str]]:
@@ -114,19 +177,66 @@ def build_term_to_cat() -> dict[str, str]:
     return mapping
 
 
+def parse_args() -> argparse.Namespace:
+    """Command line interface: text source directories and output directory."""
+    parser = argparse.ArgumentParser(
+        description="Supervised TF-IDF label-prior baseline (first-pages or GROBID route texts)."
+    )
+    parser.add_argument(
+        "--train-text-dir",
+        default="data/parsed_text/train",
+        help="Train text directory (default: cached first-pages data/parsed_text/train; "
+        "use data/parsed_text/grobid_train for the route-text variant).",
+    )
+    parser.add_argument(
+        "--dev-text-dir",
+        default=None,
+        help="Dev text directory, comma-separated list allowed (default: dev_full with "
+        "fallback dev, i.e. the historical first-pages behavior).",
+    )
+    parser.add_argument(
+        "--out-dir",
+        default="outputs/supervised_baseline",
+        help="Output directory for predictions.jsonl and summary.json.",
+    )
+    return parser.parse_args()
+
+
+def resolve_text_dirs(dev_text_dir: str | None) -> list[Path]:
+    """
+    Builds the ordered list of dev text directories. Without --dev-text-dir this
+    reproduces the historical behavior (dev_full when present, otherwise dev).
+    With --dev-text-dir, the given directories are tried first and the standard
+    dumps (marker_dev, dev_full, dev) are appended as per-paper fallbacks.
+    """
+    dev_full, dev_plain = Path("data/parsed_text/dev_full"), Path("data/parsed_text/dev")
+    if dev_text_dir:
+        dirs = [Path(p.strip()) for p in dev_text_dir.split(",") if p.strip()]
+        for fallback in DEV_FALLBACK_DIRS:
+            fb = Path(fallback)
+            if fb not in dirs:
+                dirs.append(fb)
+        return dirs
+    return [dev_full if (dev_full / f"{DEV_IDS[0]}.txt").exists() else dev_plain]
+
+
 def main() -> None:
+    args = parse_args()
     vocab = build_vocab()
     term_to_cat = build_term_to_cat()
     for key, values in vocab.items():
         print(f"vocab {key}: {len(values)} labels")
 
-    train_dir = Path("data/parsed_text/train")
-    tr_kept, tr_docs = load_split(train_dir, TRAIN_IDS)
-    dev_dir = Path("data/parsed_text/dev_full")
-    if not (dev_dir / f"{DEV_IDS[0]}.txt").exists():
-        dev_dir = Path("data/parsed_text/dev")
-    dv_kept, dv_docs = load_split(dev_dir, DEV_IDS)
+    train_dirs = [Path(args.train_text_dir)]
+    dev_dirs = resolve_text_dirs(args.dev_text_dir)
+    print(f"train dirs: {[str(d) for d in train_dirs]} | dev dirs: {[str(d) for d in dev_dirs]}")
+    tr_kept, tr_docs, tr_sources = load_split(train_dirs, TRAIN_IDS)
+    dv_kept, dv_docs, dv_sources = load_split(dev_dirs, DEV_IDS)
     print(f"train docs: {len(tr_kept)}/{len(TRAIN_IDS)} | dev docs: {len(dv_kept)}/{len(DEV_IDS)}")
+    print("dev text sources:", dict(sorted(Counter(dv_sources.values()).items())))
+    missing_train = sorted(set(TRAIN_IDS) - set(tr_kept))
+    if missing_train:
+        print(f"train papers without text ({len(missing_train)}): {', '.join(missing_train[:10])}")
 
     vec = TfidfVectorizer(max_features=50000, analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
     X_train = vec.fit_transform(tr_docs)
@@ -218,23 +328,33 @@ def main() -> None:
         rec["ecosystem_service"] = rebuilt["ecosystem_service"]
         clf_preds[zid] = rec
 
-    def corpus_eval(record_set) -> tuple[float, float, float]:
+    def corpus_eval(record_set):
         m = evaluate_predictions(dev, record_set, filter_ids=set(DEV_IDS))
-        return m["c1_macro_f1"], m["c2b_macro_f1"], m["micro_f1"]
+        return m["c1_macro_f1"], m["c2b_macro_f1"], m["micro_f1"], m["fields"]
 
-    c1, c2b, micro = corpus_eval(clf_preds)
+    c1, c2b, micro, field_metrics = corpus_eval(clf_preds)
     print("\n=== classifier-only (dev_100, unseen) ===")
     print("C1 %.4f | C1+C2b %.4f | Micro %.4f" % (c1, c2b, micro))
+    print(format_report("TF-IDF classifier per-field", evaluate_predictions(dev, clf_preds, filter_ids=set(DEV_IDS))))
+    hab = field_metrics.get("habitat", {})
+    print("habitat P/R/F1: %.4f / %.4f / %.4f" % (hab.get("precision", 0.0), hab.get("recall", 0.0), hab.get("f1", 0.0)))
 
     other = {
         "llama_8b": "llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn",
         "stack1_qwen": "llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs",
         "biknn_ds": "llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn",
     }
-    model_preds = {
-        name: load_jsonl_by_id(Path(sorted(glob.glob(f"outputs/architectures/{run}/*_predictions.jsonl"))[0]))
-        for name, run in other.items()
-    }
+    # Merge partners are optional: missing prediction dirs on a different machine
+    # must not abort the standalone classifier run (merges are secondary).
+    model_preds: dict[str, dict] = {}
+    try:
+        for name, run in other.items():
+            matches = sorted(glob.glob(f"outputs/architectures/{run}/*_predictions.jsonl"))
+            if not matches:
+                raise FileNotFoundError(f"no predictions for {name} under outputs/architectures/{run}")
+            model_preds[name] = load_jsonl_by_id(Path(matches[0]))
+    except (FileNotFoundError, IndexError) as exc:
+        print(f"[merge] skipping merges, prediction files unavailable: {exc}")
 
     def add_value(rec: dict, parent: str, value: str) -> None:
         if parent in ("ecosystem_type", "ecosystem_service"):
@@ -288,18 +408,44 @@ def main() -> None:
     rows = [("classifier only", c1, c2b, micro)]
     for mname, mp in model_preds.items():
         for mode in ("union", "backfill"):
-            c1m, c2bm, micm = corpus_eval(merge(mp, mode))
+            c1m, c2bm, micm, _ = corpus_eval(merge(mp, mode))
             rows.append((f"{mname} + clf ({mode})", c1m, c2bm, micm))
     for name, a, b, c in rows:
         print("%-32s %8.4f %8.4f %8.4f" % (name, a, b, c))
 
-    out_dir = Path("outputs/supervised_baseline")
+    out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / "predictions.jsonl").open("w", encoding="utf-8") as fh:
         for zid in DEV_IDS:
             fh.write(json.dumps(dict(clf_preds[zid], zotitem_ptr_id=zid), ensure_ascii=False) + "\n")
     (out_dir / "summary.json").write_text(
-        json.dumps({"rows": rows, "thresholds": thresholds, "vocab_sizes": {k: len(v) for k, v in vocab.items()}}, indent=2)
+        json.dumps(
+            {
+                "rows": rows,
+                "thresholds": thresholds,
+                "vocab_sizes": {k: len(v) for k, v in vocab.items()},
+                "classifier_only": {
+                    "c1_macro_f1": c1,
+                    "c2b_macro_f1": c2b,
+                    "micro_f1": micro,
+                    "fields": field_metrics,
+                },
+                "config": {
+                    "train_text_dirs": [str(d) for d in train_dirs],
+                    "dev_text_dirs": [str(d) for d in dev_dirs],
+                    "dev_text_sources": dict(sorted(Counter(dv_sources.values()).items())),
+                    "train_docs_loaded": len(tr_kept),
+                    "train_docs_total": len(TRAIN_IDS),
+                    "dev_docs_loaded": len(dv_kept),
+                    "train_missing_text": missing_train,
+                    "max_chars": MAX_CHARS,
+                    "seed": SEED,
+                    "min_support": MIN_SUPPORT,
+                    "n_folds": N_FOLDS,
+                },
+            },
+            indent=2,
+        )
     )
     print("written:", out_dir / "summary.json")
 

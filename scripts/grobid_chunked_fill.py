@@ -135,18 +135,28 @@ def main() -> None:
                         help="zotitem ids to convert")
     parser.add_argument("--all-missing", action="store_true",
                         help="convert all dev_100 ids lacking a valid TEI")
+    parser.add_argument("--all-pdfs", action="store_true",
+                        help="convert every PDF in --pdf-dir lacking a valid TEI (e.g. the train split)")
+    parser.add_argument("--pdf-dir", default=None,
+                        help="PDF source directory (default: data/raw_pdfs/dev)")
+    parser.add_argument("--out-dir", default=None,
+                        help="TEI output directory (default: data/parsed_text/grobid_dev)")
     parser.add_argument("--chunk-pages", type=int, default=50)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--grobid-url", default="http://127.0.0.1:8070")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
-    pdf_dir = REPO_ROOT / "data" / "raw_pdfs" / "dev"
-    out_dir = REPO_ROOT / "data" / "parsed_text" / "grobid_dev"
+    pdf_dir = Path(args.pdf_dir) if args.pdf_dir else REPO_ROOT / "data" / "raw_pdfs" / "dev"
+    out_dir = Path(args.out_dir) if args.out_dir else REPO_ROOT / "data" / "parsed_text" / "grobid_dev"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if args.all_missing:
         ids = [l.strip() for l in open(REPO_ROOT / "data" / "gold" / "dev_100_ids.txt") if l.strip()]
+    elif args.all_pdfs:
+        # Train-split mode: every cached PDF is a candidate; files with a valid
+        # TEI are skipped below, so this is a safe gap filler.
+        ids = sorted(p.stem for p in pdf_dir.glob("*.pdf"))
     else:
         ids = args.ids
     ok, fail = 0, []
