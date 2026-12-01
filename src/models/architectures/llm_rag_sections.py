@@ -1002,6 +1002,7 @@ def build_v4_user_prompt(
     service_sharpen: bool = False,
     field_shots: dict[str, list[dict[str, Any]]] | None = None,
     doc_type_scale: bool = False,
+    habitat_all: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1069,6 +1070,23 @@ def build_v4_user_prompt(
             "labels in the database.\n\n"
         )
 
+    # R4 variant: the gold pool is 83% single-habitat papers ("usually 1"), but breadth
+    # studies legitimately span up to six habitats — the recall-oriented wording lists
+    # them all instead of anchoring on one.
+    r4 = (
+        "R4 Empirical rates: habitat ~94% (usually 1), taxa ~73%, biodiversity_level ~58%, "
+        "ecosystem_type ~50% (usually <=1 pair), ecosystem_service ~22%. "
+        "Empty is valid except usually habitat.\n"
+    )
+    if habitat_all:
+        r4 = (
+            "R4 Empirical rates: taxa ~73%, biodiversity_level ~58%, ecosystem_type ~50% "
+            "(usually <=1 pair), ecosystem_service ~22%. Empty is valid except habitat (~94%). "
+            "For habitat: list EVERY habitat the study covers - breadth studies legitimately "
+            "span 3-6 of the six values; do not stop at the first match. R3 (main subject) "
+            "still applies.\n"
+        )
+
     return (
         f"## Task\nRead the text below (Title: {title}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
@@ -1084,7 +1102,7 @@ def build_v4_user_prompt(
         "R1 Allowed values only: copy values character by character.\n"
         "R2 No label without evidence: every label needs a verbatim \"quote\" (3 to 60 words from the text below, no \"...\").\n"
         "R3 Main subject only: label what THIS document is mainly about (studies, reviews, reports, policy papers, books). Ignore single examples, background, or citations of other work.\n"
-        "R4 Empirical rates: habitat ~94% (usually 1), taxa ~73%, biodiversity_level ~58%, ecosystem_type ~50% (usually <=1 pair), ecosystem_service ~22%. Empty is valid except usually habitat.\n"
+        f"{r4}"
         "R5 No world knowledge about locations/methods not in text (except R7 taxa names, and habitat may be derived from described environment).\n"
         "R6 Consistency: ecosystem_type term must match its category.\n"
         f"{r7}"
@@ -1170,6 +1188,7 @@ def main() -> None:
     parser.add_argument("--eco-type-land-rule", action="store_true", help="Drop eco-type entries with term 'Äcker und Ackerbrachen' or no term when all habitats are land-only (train-derived rule)")
     parser.add_argument("--service-sharpen", action="store_true", help="Prompt rule: label services only when the study itself examines/measures them (own precision rule)")
     parser.add_argument("--part-chars", type=int, default=80000, help="Full-text mode: character budget per part call (lower it for small-context models, e.g. 4000 for EuroLLM)")
+    parser.add_argument("--habitat-all", action="store_true", help="R4 wording: list every habitat instead of anchoring on 'usually 1' (habitat recall OFAT)")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1283,6 +1302,7 @@ def main() -> None:
         "_ggl" if args.german_glossary else "",
         "_fldr" if args.field_retrieval else "",
         "_dtsc" if args.doc_type_scale else "",
+        "_haball" if args.habitat_all else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1359,6 +1379,7 @@ def main() -> None:
                     service_sharpen=args.service_sharpen,
                     field_shots=field_shots,
                     doc_type_scale=args.doc_type_scale,
+                    habitat_all=args.habitat_all,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
