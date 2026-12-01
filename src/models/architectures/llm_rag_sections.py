@@ -982,6 +982,16 @@ def format_v4_examples(few_shot_examples: list[dict[str, Any]], max_taxa: int = 
     return "\n\n".join(blocks)
 
 
+HABITAT_DEFINITIONS = {
+    "Agrar- und Offenland": "farmland, meadows, pastures, fields, heathland, open countryside",
+    "Binnengewässer und Auen": "lakes, rivers, streams, ponds, floodplains, inland shore zones",
+    "Boden": "soil as a study system: soil profiles, soil organisms, humus layers, pedology",
+    "Küsten und Küstengewässer": "sea coasts, North Sea/Baltic Sea, salt marshes, mudflats, coastal waters",
+    "Urbane Räume": "cities, settlements, gardens, parks, industrial/urban brownfields",
+    "Wald": "forests, woods, coppices, forest edges, forestry",
+}
+
+
 def build_v4_user_prompt(
     rec: dict[str, Any],
     sections: list[dict[str, Any]],
