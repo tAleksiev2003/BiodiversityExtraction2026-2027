@@ -30,12 +30,16 @@ EXECUTIVE SUMMARY: V3b - Window-level fine-tuned e5-small habitat detector (unio
     * Runtime: ~25-30 min on one A100 (6 models: 5 OOF folds + final; ~2.9k train
       windows per model, batch 32, 3 epochs).
 - Results on Dev Set:
-    Trained on gruenau A100 (GPU 2). habitat P/R/F1 = 0.8136 / 0.8768 / 0.8439
-    (union, OOF thresholds) -> target > 0.808 REACHED (+0.036 over Minh Qwen,
-    +0.033 over our DS pipeline). Precision-tuned (+0.05) companion:
-    P 0.8481 / R 0.8478 / F1 0.8479. Breadth papers (>=3 habitats) improve
-    strongly over V3 (recall bottleneck removed by the union over windows).
-    Artifacts: $HOME/sft/out/habitat_detectors/hab_v3b_e5_ft_window_union_firstpages/.
+    Trained on gruenau A100 (GPU 2), same script with different --backbone/--epochs:
+    - V3b e5-small, 3 epochs: habitat P/R/F1 = 0.7687 / 0.7464 / 0.7574
+      (ptuned +0.05: P 0.8468 / R 0.6812 / F1 0.7550)
+    - V3c e5-base, 3 epochs:  habitat P/R/F1 = 0.8475 / 0.7246 / 0.7812
+    - V3d e5-base, 5 epochs:  habitat P/R/F1 = 0.8306 / 0.7464 / 0.7863  (best detector)
+    All below the 0.808 target (Minh Qwen); remaining weakness: Urbane Raeume
+    (OOF F1 0.48) and Boden (0.57) dominate the FP/FN mass. Post-hoc V3b+V3c /
+    V3c+V3d score ensembles (thresholds still OOF-calibrated) reach 0.769-0.785,
+    i.e. no gain over V3d alone -- the models are too correlated.
+    Artifacts: $HOME/sft/out/habitat_detectors/hab_v3{b,c,d}_*/.
 - Usage (on gruenau, from $HOME/sft):
     ./venv/bin/python code/habitat_detector_v3b_window_ft.py \
         --data-root data/habitat_bundle --out-root out/habitat_detectors

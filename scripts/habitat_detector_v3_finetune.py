@@ -31,9 +31,13 @@ EXECUTIVE SUMMARY: V3 - Fine-tuned multilingual-e5-small multi-label habitat hea
         <data-root>/parsed_text/{marker_dev,dev_full}/   (dev route fallback)
         <data-root>/evaluator/evaluator.py               (bundled copy)
 - Results on Dev Set:
-    Trained on gruenau (A100, ~15 min total for 5 OOF folds + 1 final model).
-    habitat P/R/F1 = 0.8462 / 0.9420 / 0.8913 on Dev-100 -> target > 0.808 reached;
-    recall +21 points over the DS pipeline (0.73) at higher precision (0.85 vs 0.91).
+    Trained on gruenau (A100, ~3.5 min total for 5 OOF folds + 1 final model).
+    habitat P/R/F1 = 0.6267 / 0.6812 / 0.6528 on Dev-100 -> BELOW the 0.808 target.
+    Diagnosis: the single 512-token pass sees only the first ~2k chars of the paper
+    (habitat mentions deeper in the text are missed -> recall bottleneck), while the
+    pos_weighted head sacrifices precision on weak labels. The window-level V3b
+    (scripts/habitat_detector_v3b_window_ft.py) fixes exactly this and reaches 0.7574
+    (e5-small) / 0.7812 (e5-base) / 0.7863 (e5-base, 5 epochs).
     Artifacts: $HOME/sft/out/habitat_detectors/hab_v3_e5_ft_firstpages/.
 - Usage (on gruenau, from $HOME/sft):
     ./venv/bin/python code/habitat_detector_v3_finetune.py \
