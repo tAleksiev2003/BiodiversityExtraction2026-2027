@@ -856,6 +856,16 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
     needs the calibrated decision layer (milestone-2). Script: `scripts/supervised_baseline.py`.
 4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
     version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
+4j. **eco_type improvement stack (QUEUED 1 Dec, blocked on running work — do not start until the habitat OFATs + both agents land):**
+    (1) **Term candidate-menu prompting** — classifier per-paper term probabilities (46-term list) as
+    a per-paper candidate menu in the v4 prompt; needs `supervised_baseline.py` to save probabilities
+    (patch after the route-text agent lands; route-text probabilities > first-pages probabilities);
+    (2) **Index decoding for eco_term** (Phase B) — term as index into the 46-term list, kills spelling
+    scatter and encodes the category (2 runs, DS + Qwen); (3) **ectl extensions** — post-hoc term->category
+    correction using the verified train mapping + aquatic inverse rule (2 runs, provider-split expected);
+    (4) window-detector (agent V2) as a second candidate source for the menu (milestone-2 fusion).
+    Target: eco_term 0.569 -> 0.62-0.68 = +1-2 C1 points over stack1. Baselines: our stack1 category 0.727
+    (beats Minh 0.719 — won via ectl), term 0.569 vs her 0.620.
 4i. **Fine-tuning on the 908 (external review suggestion) — TESTED 30 Nov, negative result: keep it closed.**
     QLoRA Qwen2.5-7B on all 908 train papers reaches only **C1 0.2914** after fixing three bugs (target
     truncation, seq budget, missing chat template at inference): below Llama-8B prompted (0.3671) and far
