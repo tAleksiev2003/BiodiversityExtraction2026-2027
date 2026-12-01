@@ -60,9 +60,31 @@ EXECUTIVE SUMMARY: Trained ecosystem_service detectors S1/S2/S3/S4 (zero API cal
       service entries carry category + term + empty details). --export-best
       copies a chosen variant's predictions to outputs/service_detectors/.
 - Results on Dev Set:
-    Filled after the lenlenovo run; authoritative numbers live in
-    outputs/service_detectors/COMPARISON.md and the per-variant *_metrics.json
-    files (OOF tables in <model_id>_oof_metrics.json).
+    Primary channel = 5-fold OOF on the 908 train papers (frequent terms = >=10
+    train-paper support, 17 terms); Dev-100 only secondary (8 service papers =>
+    1 paper = +/-0.125 F1). Final table (route: grobid, restored after the
+    grobid_fill job extended coverage 711 -> 862 route texts):
+        S1 paper-level:  OOF category macro-F1 0.5168 (micro 0.5281; 206 pred vs
+            199 gold papers) — OOF term macro-F1 0.3784 (micro 0.3776).
+            Dev: category 0.2353 / term 0.1951, 19 papers with services.
+        S2 windows:      OOF category 0.5168 (250 pred papers), no term heads.
+            Dev: category 0.2353, 19 papers.
+        S3 gazetteer:    OOF category 0.3035 / term 0.1864 at h*=6 (566 pred
+            papers — word-presence is not service-of-study). Dev: 0.0714 / 0.0312.
+        S4 e5 LogReg:    OOF category 0.4918 (255 pred papers). Dev: 0.1875.
+    Firstpages route S1 reproduces the level (OOF 0.5165 / 0.3725); S2 windows
+    peaks at 0.5228 category but has no terms and over-emits (309 papers).
+    Verdict: S1 (grobid) is the best COMPLETE service detector — category OOF at
+    stack1's Dev level (0.5168 vs 0.533, different channels, stack1 has no OOF),
+    term OOF 0.378 vs stack1 Dev 0.400 on a much harder restricted term set, and
+    paper emission essentially calibrated (206 vs 199 OOF; the old DS recipe
+    emitted 29 dev papers vs 8 gold). Keep S1 as the milestone-2 fusion candidate
+    generator; discard S2/S4 as standalone (no terms, below S1) and keep S3 only
+    as an explainable candidate source (Regulierungs recall 0.79 at h*=6).
+    Caveats: single-seed deterministic runs (liblinear + fixed folds); dev numbers
+    are noise-dominated; term heads are restricted to the >=10-support set, so
+    dev/gold terms outside it can never be emitted (all 6 distinct dev terms are
+    inside it). Authoritative numbers: outputs/service_detectors/COMPARISON.md.
 - Usage (on lenlenovo, from repo root):
     .venv/bin/python scripts/service_detector_variants.py                    # S1-S3, grobid route
     .venv/bin/python scripts/service_detector_variants.py --route firstpages # route ablation
