@@ -41,22 +41,24 @@ How It Works:
        stage, plus the change-effectiveness ledger.
 
 Results on Dev Set:
-    Baselines (sci / ger F1): DeepSeek-biknn 0.3550 / 0.3350; Qwen-Stack1
-    0.2610 / 0.2900 (both reproduced exactly by the official evaluator).
-    Best combined stage (N4):
-      - DeepSeek-biknn: sci 0.3550 -> 0.3550 (no change), ger 0.3350 -> 0.3435
-        (+0.0085, 2 FP->TP wins: "Seehund"->"Seehunde", "Rädertiere"->
-        "Rädertierchen"; 7 further neutral renames, 0 TP->FP losses).
-      - Qwen-Stack1: sci 0.2610 -> 0.2610 (no change), ger 0.2900 -> 0.2900
-        (1 neutral rename only, 0 wins, 0 losses).
-    N1 (author truncation) fired ZERO times on both stacks: predictions never
-    carry author suffixes -- the scatter runs the opposite way (gold carries
-    " L."/" Dandy" suffixes that are absent from the train glossary, so the
-    glossary gate forbids appending them). Key takeaway: name-format
-    normalization is SAFE (never loses points) but recovers < +0.02 F1 per
-    field, below the adoption bar. The remaining ger scatter ("Sprotte" vs.
-    "Europäische Sprotte", bare-vs-suffixed sci names) needs token-subset
-    matching / glossary extension, not difflib >= 0.85.
+    Baselines (sci / ger F1): DeepSeek-biknn 0.3553 / 0.3350; Qwen-Stack1
+    0.2606 / 0.2904 (both reproduced exactly by the official evaluator).
+    - N1 (author truncation): 0 applications on BOTH stacks -- predictions
+      never carry author suffixes. The scatter runs the OPPOSITE way: Dev gold
+      carries " L." / " Dandy" author forms that do NOT exist in the train
+      glossary, so the never-invent gate forbids appending them.
+    - N2 (fuzzy German, difflib >= 0.85): 9 changes on DS (2 FP->TP wins,
+      7 FP->FP neutral, 0 losses), ger 0.3350 -> 0.3450 (+0.0100); 6 changes
+      on Stack1 (0 wins, 0 losses), ger unchanged at 0.2904.
+    - N3 (hyphen/compound): 1 change on DS, 2 on Stack1, all neutral.
+    - N4 (combined, best stage): DS sci 0.3553 (+0.0000) / ger 0.3450
+      (+0.0100); Stack1 sci 0.2606 (+0.0000) / ger 0.2904 (+0.0000).
+    VERDICT: safe (zero TP->FP losses on both stacks) but the best gain
+    (+0.0100 ger) is BELOW the +0.02 adoption bar -- not adopted as a
+    standalone stage. The only genuine wins are German plural forms
+    ("Seehund"->"Seehunde", "Rädertiere"->"Rädertierchen"). The remaining
+    scatter needs token-subset matching ("Sprotte" vs. "Europäische Sprotte",
+    ratio 0.54 < 0.85) and a glossary extension for author-suffixed names.
 """
 
 from __future__ import annotations
