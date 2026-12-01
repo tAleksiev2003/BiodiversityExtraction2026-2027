@@ -26,3 +26,6 @@ env/
 .env
 .DS_Store
 .ipynb_checkpoints/
+
+# Course data must NEVER live in this repo (AGENTS.md) — temp agent bundles included
+.tmp_habitat_bundle/
