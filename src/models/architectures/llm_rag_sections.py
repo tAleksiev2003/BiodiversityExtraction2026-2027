@@ -891,74 +891,6 @@ def parse_and_verify_flat_labels(
     return out
 
 
-HABITAT_PL_SYSTEM = (
-    "You are an ecology data curator. You answer with ONE JSON object only. "
-    "You are strict: 'present' stays false unless the quote proves the habitat was studied. "
-    "Never invent values outside the allowed list."
-)
-
-LEVEL_V1_SYSTEM = (
-    "You are an ecologist who annotates scientific studies for a German literature database on biodiversity. "
-    "Decide ONLY one field: biodiversity_level, the levels of biodiversity that THIS document examines. "
-    "Prove every answer with an exact verbatim quote from the text."
-)
-
-
-HABITAT_DEFINITIONS = {
-    "Agrar- und Offenland": "farmland, meadows, pastures, fields, heathland, open countryside",
-    "Binnengewässer und Auen": "lakes, rivers, streams, ponds, floodplains, inland shore zones",
-    "Boden": "soil as a study system: soil profiles, soil organisms, humus layers, pedology",
-    "Küsten und Küstengewässer": "sea coasts, North Sea/Baltic Sea, salt marshes, mudflats, coastal waters",
-    "Urbane Räume": "cities, settlements, gardens, parks, industrial/urban brownfields",
-    "Wald": "forests, woods, coppices, forest edges, forestry",
-}
-
-
-def run_habitat_per_label_call(
-    client: Any,
-    rec: dict[str, Any],
-    part_text: str,
-    allowed_habitats: list[str],
-) -> list[str] | None:
-    """Per-label habitat verdicts: one yes/no decision per enum value with a strict
-    default-NO policy and verbatim-quote evidence. Returns verified values or None
-    when the call fails (the main-call habitat is kept as fallback)."""
-    blocks = "\n".join(
-        f"- {v} ({HABITAT_DEFINITIONS.get(v, '')})" for v in allowed_habitats
-    )
-    user_p = (
-        "For EACH habitat value below, decide INDEPENDENTLY whether THIS document's study "
-        "system includes it. The default answer is NO ('present': false). Answer YES only "
-        "when a verbatim quote from the text clearly shows the habitat as part of what was "
-        "studied (not a passing mention, not a citation of other work). Check every value "
-        "one by one, even if earlier ones were NO.\n\n"
-        "Habitat values:\n" + blocks + "\n\n"
-        f"Title: {str(rec.get('bibtex_title') or '').strip()}\n"
-        f"Text:\n{part_text[:16000]}\n\n"
-        'Return ONE JSON object only: {"verdicts": [{"value": "<allowed>", "present": false, '
-        '"quote": ""}, ...]} — one entry per value, present=true requires a verbatim quote '
-        "of 3-60 words."
-    )
-    raw = client.chat(HABITAT_PL_SYSTEM, user_p)
-    parsed = extract_json_block(raw)
-    if not isinstance(parsed, dict) or not isinstance(parsed.get("verdicts"), list):
-        return None
-    allowed_set = set(allowed_habitats)
-    verified: list[str] = []
-    for item in parsed["verdicts"]:
-        if not isinstance(item, dict):
-            continue
-        val = str(item.get("value") or "").strip()
-        if val not in allowed_set or not item.get("present"):
-            continue
-        q = str(item.get("quote") or "").strip()
-        if len(q.split()) < 3 or q not in part_text:
-            continue
-        if val not in verified:
-            verified.append(val)
-    return verified
-
-
 def run_level_prompt_call(
     client: Any,
     rec: dict[str, Any],
@@ -1064,6 +996,7 @@ def build_v4_user_prompt(
     field_shots: dict[str, list[dict[str, Any]]] | None = None,
     doc_type_scale: bool = False,
     habitat_all: bool = False,
+    habitat_per_label: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1121,6 +1054,27 @@ def build_v4_user_prompt(
                     + "\n\n"
                 )
 
+    # Per-label habitat verdicts: the main prompt asks the model to check each of the
+    # six values independently (default NO, verbatim-quote YES) instead of picking
+    # salient ones — dedicated attention per label without a second API call.
+    hab_line = f"1. habitat (choose 0..n): {hab_vals}\n"
+    r10 = ""
+    if habitat_per_label:
+        hab_blocks = "\n".join(
+            f"   - {v} ({HABITAT_DEFINITIONS.get(v, '')})" for v in field_spec["habitat"]["values"]
+        )
+        hab_line = (
+            "1. habitat: decide EACH of the six values independently, one by one; the "
+            "default verdict is NO:\n" + hab_blocks + "\n"
+            "   List ONLY the values whose verdict is YES (verbatim evidence below).\n"
+        )
+        r10 = (
+            "R10 Habitat verdicts: the default per value is NO. YES requires a verbatim "
+            "quote (3-60 words) showing the habitat as part of what THIS document studied "
+            "- not a passing mention, not a citation of other work. Check every value "
+            "individually even after a NO; breadth studies legitimately reach 3-6 YES.\n"
+        )
+
     doc_type_note = ""
     if doc_type_scale:
         doc_type_note = (
@@ -1152,7 +1106,7 @@ def build_v4_user_prompt(
         f"## Task\nRead the text below (Title: {title}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
         f"## Fields\n"
-        f"1. habitat (choose 0..n): {hab_vals}\n"
+        f"{hab_line}"
         f"2. ecosystem_type (choose 0..n pairs of category and term; term must belong to its category):\n{eco_category_map_str}\n"
         f"3. biodiversity_level (choose 0..n): {lvl_vals}\n"
         f"4. taxa (0..n entries): species_group (choose 1): {grp_vals}; plus scientific_name and german_name (rule R7).\n"
@@ -1168,6 +1122,7 @@ def build_v4_user_prompt(
         "R6 Consistency: ecosystem_type term must match its category.\n"
         f"{r7}"
         f"{r9}"
+        f"{r10}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1250,7 +1205,7 @@ def main() -> None:
     parser.add_argument("--service-sharpen", action="store_true", help="Prompt rule: label services only when the study itself examines/measures them (own precision rule)")
     parser.add_argument("--part-chars", type=int, default=80000, help="Full-text mode: character budget per part call (lower it for small-context models, e.g. 4000 for EuroLLM)")
     parser.add_argument("--habitat-all", action="store_true", help="R4 wording: list every habitat instead of anchoring on 'usually 1' (habitat recall OFAT)")
-    parser.add_argument("--habitat-per-label", action="store_true", help="Second call: independent per-habitat verdicts, default-NO with verbatim-quote evidence (habitat precision OFAT)")
+    parser.add_argument("--habitat-per-label", action="store_true", help="Main prompt: independent per-habitat verdicts (default-NO, quote-evidenced YES) instead of choose-0..n")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1443,6 +1398,7 @@ def main() -> None:
                     field_shots=field_shots,
                     doc_type_scale=args.doc_type_scale,
                     habitat_all=args.habitat_all,
+                    habitat_per_label=args.habitat_per_label,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -1486,15 +1442,6 @@ def main() -> None:
                 )
                 if lvl_override is not None:
                     part_norm["biodiversity_level"] = lvl_override
-            if args.habitat_per_label and not isinstance(client, DryRunMockClient):
-                hab_override = run_habitat_per_label_call(
-                    client,
-                    rec,
-                    part_text,
-                    field_spec["habitat"]["values"],
-                )
-                if hab_override is not None:
-                    part_norm["habitat"] = hab_override
             part_norms.append(part_norm)
         norm = _union_merge_predictions(part_norms)
         norm["zotitem_ptr_id"] = zot_id
