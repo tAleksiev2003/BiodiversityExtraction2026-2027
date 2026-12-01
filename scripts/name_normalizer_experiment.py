@@ -107,9 +107,8 @@ MIN_VALUE_LENGTH = 2
 # string: 1-4 letter capitalized token, optional closing dot, optional parens.
 AUTHOR_SUFFIX_RE = re.compile(r"\s+\(?([A-Z][A-Za-z]{0,3})\.?\)?$")
 
-# The two taxa name fields this experiment targets.
-SCI_FIELD = ("taxa", "scientific_name")
-GER_FIELD = ("taxa", "german_name")
+# The two taxa name fields this experiment targets (evaluator field paths).
+TARGET_FIELD_PATHS = ("taxa.scientific_name", "taxa.german_name")
 
 
 # ---------------------------------------------------------------------------
@@ -342,11 +341,15 @@ def apply_stage(
 
 
 def _gold_field_sets(record: dict[str, Any]) -> dict[str, set[str]]:
-    """Gold value sets for the two target fields of one paper."""
+    """Gold value sets for the two target fields of one paper.
+
+    Note: iterate the plain field names here -- unpacking the SCI_FIELD /
+    GER_FIELD tuples would yield "taxa" twice and collapse both sets.
+    """
     out: dict[str, set[str]] = {}
     taxa = record.get("taxa")
     if taxa and isinstance(taxa, list):
-        for field, _ in (SCI_FIELD, GER_FIELD):
+        for field in ("scientific_name", "german_name"):
             out[field] = {
                 str(t.get(field)).strip()
                 for t in taxa
@@ -408,25 +411,19 @@ def evaluate_stage(
 ) -> dict[str, Any]:
     """Run the official evaluator on one stage and condense the name-field metrics."""
     full = evaluate_predictions(gold_records, predictions, filter_ids=dev_ids)
-    sci = full["fields"]["taxa.scientific_name"]
-    ger = full["fields"]["taxa.german_name"]
-    return {
-        "stage": title,
-        "sci_f1": sci["f1"],
-        "sci_precision": sci["precision"],
-        "sci_recall": sci["recall"],
-        "sci_tp": sci["tp"],
-        "sci_fp": sci["fp"],
-        "sci_fn": sci["fn"],
-        "ger_f1": ger["f1"],
-        "ger_precision": ger["precision"],
-        "ger_recall": ger["recall"],
-        "ger_tp": ger["tp"],
-        "ger_fp": ger["fp"],
-        "ger_fn": ger["fn"],
-        "c1_macro_f1_unchanged_check": full["c1_macro_f1"],
-        "micro_f1": full["micro_f1"],
-    }
+    condensed: dict[str, Any] = {"stage": title}
+    for path in TARGET_FIELD_PATHS:
+        m = full["fields"][path]
+        prefix = "sci" if path.endswith("scientific_name") else "ger"
+        condensed[f"{prefix}_f1"] = m["f1"]
+        condensed[f"{prefix}_precision"] = m["precision"]
+        condensed[f"{prefix}_recall"] = m["recall"]
+        condensed[f"{prefix}_tp"] = m["tp"]
+        condensed[f"{prefix}_fp"] = m["fp"]
+        condensed[f"{prefix}_fn"] = m["fn"]
+    condensed["c1_macro_f1_unchanged_check"] = full["c1_macro_f1"]
+    condensed["micro_f1"] = full["micro_f1"]
+    return condensed
 
 
 def summarize_ledger(ledger: list[dict[str, Any]]) -> dict[str, Any]:
