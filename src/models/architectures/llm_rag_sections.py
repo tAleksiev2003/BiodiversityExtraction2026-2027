@@ -93,10 +93,16 @@ class TrainKNNRetriever:
         train_text_dir: Path,
         detox_rag: bool = False,
         bilingual_knn: bool = False,
+        doctype_knn: bool = False,
     ):
         self.train_ids = sorted(train_records.keys())
         self.train_records = train_records
         self.detox_rag = detox_rag
+        self.doctype_knn = doctype_knn
+        self.is_article = np.array(
+            [str(train_records[zid].get("bibtex_type") or "").strip().lower() == "article" for zid in self.train_ids],
+            dtype=bool,
+        )
         docs = [_load_corpus_text(zid, train_records[zid], train_text_dir) for zid in self.train_ids]
         if detox_rag or bilingual_knn:
             # Bilingual char n-grams match both German/English text and Latin taxon stems
@@ -107,13 +113,36 @@ class TrainKNNRetriever:
             self.vectorizer = TfidfVectorizer(max_features=15000, stop_words="english", sublinear_tf=True)
         self.train_matrix = self.vectorizer.fit_transform(docs)
 
-    def retrieve_top_k(self, query_text: str, k: int = 2, exclude_id: str | None = None) -> list[dict[str, Any]]:
+    def retrieve_top_k(
+        self,
+        query_text: str,
+        k: int = 2,
+        exclude_id: str | None = None,
+        query_bibtex_type: str | None = None,
+    ) -> list[dict[str, Any]]:
         q_vec = self.vectorizer.transform([query_text])
         sims = cosine_similarity(q_vec, self.train_matrix).ravel()
         if exclude_id and exclude_id in self.train_ids:
             # Required when scoring train-split papers: never retrieve the paper itself.
             sims[self.train_ids.index(exclude_id)] = -1e9
-        top_idx = np.argsort(-sims)[:k]
+        if self.doctype_knn and query_bibtex_type is not None and k >= 2:
+            # Stratum-aware retrieval: reserve k-1 slots for the same article/non-article
+            # document regime and 1 slot for the best remaining topical match globally.
+            q_is_article = str(query_bibtex_type).strip().lower() == "article"
+            same_mask = self.is_article == q_is_article
+            same_scores = np.where(same_mask, sims, -1e9)
+            n_same = k - 1
+            same_top = [int(i) for i in np.argsort(-same_scores)[:n_same] if same_scores[int(i)] > -1e8]
+            chosen = list(same_top)
+            for idx in np.argsort(-sims):
+                i_int = int(idx)
+                if i_int not in chosen and sims[i_int] > -1e8:
+                    chosen.append(i_int)
+                    if len(chosen) >= k:
+                        break
+            top_idx = chosen[:k]
+        else:
+            top_idx = [int(i) for i in np.argsort(-sims)[:k]]
         examples = []
         for idx in top_idx:
             zid = self.train_ids[int(idx)]
@@ -528,6 +557,77 @@ def apply_german_glossary(norm: dict[str, Any], glossary: dict[str, str]) -> int
             tax["german_name"] = glossary[sci]
             filled += 1
     return filled
+
+
+def build_taxon_group_maps(
+    train_records: dict[str, dict[str, Any]],
+    min_papers: int = 2,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Extracts 100%-pure train scientific_name/german_name -> species_group maps (>=min_papers)."""
+    from collections import Counter, defaultdict
+
+    sci_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    ger_counts: dict[str, Counter[str]] = defaultdict(Counter)
+    for rec in train_records.values():
+        seen_sci: set[tuple[str, str]] = set()
+        seen_ger: set[tuple[str, str]] = set()
+        for tax in rec.get("taxa") or []:
+            if not isinstance(tax, dict):
+                continue
+            sg = str(tax.get("species_group") or "").strip()
+            if not sg:
+                continue
+            sci = str(tax.get("scientific_name") or "").strip()
+            ger = str(tax.get("german_name") or "").strip()
+            if sci and sci != "-" and (sci, sg) not in seen_sci:
+                seen_sci.add((sci, sg))
+                sci_counts[sci][sg] += 1
+            if ger and ger != "-" and (ger, sg) not in seen_ger:
+                seen_ger.add((ger, sg))
+                ger_counts[ger][sg] += 1
+
+    sci_map = {
+        k: next(iter(cnt))
+        for k, cnt in sci_counts.items()
+        if len(cnt) == 1 and next(iter(cnt.values())) >= min_papers
+    }
+    ger_map = {
+        k: next(iter(cnt))
+        for k, cnt in ger_counts.items()
+        if len(cnt) == 1 and next(iter(cnt.values())) >= min_papers
+    }
+    return sci_map, ger_map
+
+
+def apply_taxon_group_map(
+    norm: dict[str, Any],
+    sci_map: dict[str, str],
+    ger_map: dict[str, str],
+) -> int:
+    """Fixes taxa.species_group via unambiguous train-derived taxon -> group maps."""
+    fixed = 0
+    new_taxa = []
+    seen_keys: set[tuple[Any, Any, Any, bool]] = set()
+    for tax in norm.get("taxa") or []:
+        if not isinstance(tax, dict):
+            continue
+        sci = str(tax.get("scientific_name") or "").strip()
+        ger = str(tax.get("german_name") or "").strip()
+        mapped = sci_map.get(sci) if sci in sci_map else (ger_map.get(ger) if ger in ger_map else None)
+        if mapped and mapped != tax.get("species_group"):
+            tax["species_group"] = mapped
+            fixed += 1
+        key = (
+            tax.get("species_group"),
+            tax.get("scientific_name"),
+            tax.get("german_name"),
+            bool(tax.get("collective_term", False)),
+        )
+        if key not in seen_keys:
+            seen_keys.add(key)
+            new_taxa.append(tax)
+    norm["taxa"] = new_taxa
+    return fixed
 
 
 def apply_eco_type_land_rule(norm: dict[str, Any]) -> int:
@@ -1102,6 +1202,7 @@ def build_v4_user_prompt(
     habitat_all: bool = False,
     habitat_per_label: bool = False,
     index_enums: bool = False,
+    taxa_group_rules: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1270,6 +1371,16 @@ def build_v4_user_prompt(
             "]}\n\n"
         )
 
+    r12 = ""
+    if taxa_group_rules:
+        r12 = (
+            'R12 Taxa species_group disambiguation: use "Andere Pflanzen" for non-vascular plants, '
+            'mosses/bryophytes, lichens, and algae (NOT "Gefäßpflanzen", which is vascular plants only); '
+            'use "Andere" for fungi, bacteria, microbes, plankton, or broad/mixed collective groups '
+            '(e.g. macrozoobenthos, soil/macrofauna, general invertebrates — do NOT force broad '
+            'collectives or non-animals into "Andere Wirbellose" or "Gefäßpflanzen").\n'
+        )
+
     return (
         f"## Task\nRead the text below (Title: {title}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
@@ -1292,6 +1403,7 @@ def build_v4_user_prompt(
         f"{r9}"
         f"{r10}"
         f"{r11}"
+        f"{r12}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1379,6 +1491,9 @@ def main() -> None:
     parser.add_argument("--bilingual-knn", action="store_true", help="Use bilingual char_wb 3-5 TF-IDF retrieval without stripping taxa")
     parser.add_argument("--raw-fulltext", action="store_true", help="Unfiltered full AutoParser text in 1 call + strict exact-enum normalization")
     parser.add_argument("--index-enums", action="store_true", help="Number enum lists in v4 prompt and decode returned integer indices")
+    parser.add_argument("--doctype-knn", action="store_true", help="Stratum-aware kNN retrieval (prefer same article/non-article document regime)")
+    parser.add_argument("--taxa-group-rules", action="store_true", help="Add R12 species_group disambiguation for Andere and Andere Pflanzen in v4 prompt")
+    parser.add_argument("--taxon-group-map", action="store_true", help="Post-process taxa.species_group via 100%%-pure train taxon->group map (>=2 train papers)")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1406,9 +1521,14 @@ def main() -> None:
     train_records = load_jsonl_by_id(REPO_ROOT / "data/gold/train.jsonl")
     german_vocab = build_german_vocab(train_records)
     german_glossary = build_german_glossary(train_records) if args.german_glossary else None
+    taxon_group_maps = build_taxon_group_maps(train_records) if args.taxon_group_map else None
     field_retriever = FieldShotRetriever(train_records, train_text_dir) if args.field_retrieval else None
     retriever = TrainKNNRetriever(
-        train_records, train_text_dir, detox_rag=args.detox_rag, bilingual_knn=args.bilingual_knn
+        train_records,
+        train_text_dir,
+        detox_rag=args.detox_rag,
+        bilingual_knn=args.bilingual_knn,
+        doctype_knn=args.doctype_knn,
     )
     majority_learned = fit_majority_model(train_records)
 
@@ -1486,6 +1606,9 @@ def main() -> None:
         "_haball" if args.habitat_all else "",
         "_habpl" if args.habitat_per_label else "",
         "_idx" if args.index_enums else "",
+        "_dtknn" if args.doctype_knn else "",
+        "_tgrp" if args.taxa_group_rules else "",
+        "_tgm" if args.taxon_group_map else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1535,7 +1658,10 @@ def main() -> None:
         combined_clean_text = " ".join(s["text"] for s in sections)
         effective_k = 3 if (args.v4_prompt and args.top_k == 2) else args.top_k
         few_shots = retriever.retrieve_top_k(
-            combined_clean_text, k=effective_k, exclude_id=zot_id if args.knn_exclude_self else None
+            combined_clean_text,
+            k=effective_k,
+            exclude_id=zot_id if args.knn_exclude_self else None,
+            query_bibtex_type=rec.get("bibtex_type"),
         )
 
         field_shots = None
@@ -1565,6 +1691,7 @@ def main() -> None:
                     habitat_all=args.habitat_all,
                     habitat_per_label=args.habitat_per_label,
                     index_enums=args.index_enums,
+                    taxa_group_rules=args.taxa_group_rules,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -1647,6 +1774,12 @@ def main() -> None:
             if filled:
                 print(f"    german-glossary: filled {filled} German names", flush=True)
 
+        # Train-derived unambiguous taxon -> species_group map (>=2 train papers, 100% pure).
+        if args.taxon_group_map and taxon_group_maps is not None:
+            fixed_grp = apply_taxon_group_map(norm, taxon_group_maps[0], taxon_group_maps[1])
+            if fixed_grp:
+                print(f"    taxon-group-map: fixed {fixed_grp} species_group entries", flush=True)
+
         # Document-type scaling: report/policy/brochure/book papers carry
         # ecosystem_service labels extremely rarely in the database.
         if args.doc_type_scale:
@@ -1695,6 +1828,10 @@ def main() -> None:
                 "german_glossary": args.german_glossary,
                 "field_retrieval": args.field_retrieval,
                 "doc_type_scale": args.doc_type_scale,
+                "index_enums": args.index_enums,
+                "doctype_knn": args.doctype_knn,
+                "taxa_group_rules": args.taxa_group_rules,
+                "taxon_group_map": args.taxon_group_map,
             },
         )
 
