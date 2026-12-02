@@ -856,16 +856,22 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
     needs the calibrated decision layer (milestone-2). Script: `scripts/supervised_baseline.py`.
 4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
     version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
-4j. **eco_type improvement stack (QUEUED 1 Dec, blocked on running work — do not start until the habitat OFATs + both agents land):**
+4j. **eco_type improvement stack (PARTIALLY TESTED 1–2 Dec):**
     (1) **Term candidate-menu prompting** — classifier per-paper term probabilities (46-term list) as
-    a per-paper candidate menu in the v4 prompt; needs `supervised_baseline.py` to save probabilities
-    (patch after the route-text agent lands; route-text probabilities > first-pages probabilities);
-    (2) **Index decoding for eco_term** (Phase B) — term as index into the 46-term list, kills spelling
-    scatter and encodes the category (2 runs, DS + Qwen); (3) **ectl extensions** — post-hoc term->category
-    correction using the verified train mapping + aquatic inverse rule (2 runs, provider-split expected);
+    a per-paper candidate menu in the v4 prompt; needs `supervised_baseline.py` to save probabilities;
+    (2) **Index decoding (`--index-enums`, Phase B)** — **TESTED on Qwen 1/2 Dec: REJECTED** (`C1 0.6163 -> 0.6053`, `eco_term 0.584 -> 0.561`, `eco_cat 0.718 -> 0.679`; habitat rose `+0.019` to `0.791`, but 46-term index errors hurt the target field). **DeepSeek run (`bio_idx_ds`) running 2 Dec** (provider-split check);
+    (3) **ectl extensions** — post-hoc term->category correction using the verified train mapping + aquatic inverse rule;
     (4) window-detector (agent V2) as a second candidate source for the menu (milestone-2 fusion).
     Target: eco_term 0.569 -> 0.62-0.68 = +1-2 C1 points over stack1. Baselines: our stack1 category 0.727
     (beats Minh 0.719 — won via ectl), term 0.569 vs her 0.620.
+4k. **Error-driven 4-approach wave (2 Dec, `scripts/offline_error_fixes_experiment.py` + `llm_rag_sections.py`, both providers):**
+    Derived from a strata/error audit showing Marker-routed papers (`N=35`, C1 `0.6174` Qwen / `0.6141` DS) match Normal GROBID (`N=65`, `0.6156` / `0.6085`), while `non-article` docs (`N=49`, `0.4675–0.4994`) trail `article` (`N=51`, `0.6941–0.7177`) by 20–25 C1 points and `taxa.species_group` FNs cluster on `Andere` / `Andere Pflanzen`:
+    - **A1 (`--doctype-knn`, RUNNING on HU + QUEUED on SAIA):** stratum-aware kNN (`k-1` same `article`/`non-article` regime + 1 global topical match).
+    - **A2a (`--taxa-group-rules`, QUEUED on HU + SAIA):** `R12` prompt disambiguation for `Andere` & `Andere Pflanzen`.
+    - **A2b (`--taxon-group-map`, DONE offline, 0 calls — ADOPTED on BOTH providers):** 100%-pure train taxon→`species_group` map (`≥2` train papers, `sci=326`/`ger=349`): DS `C1 0.6102 -> 0.6163` (`+0.0061`, 92.3% boot win, `sp_group +0.0305 -> 0.6941`); Qwen `0.6163 -> 0.6176` (`+0.0013`).
+    - **A3 (Train-OOF `biodiversity_level` binary abstention gate, DONE offline, 0 calls — REJECTED):** hurts Qwen (`−0.0086` C1, 11.1% win), marginal on DS (`+0.0014`).
+    - **A4 (`hab_v3d_ptuned` mini-transformer habitat union, DONE offline, 0 calls — ADOPTED for hybrid stack):** Qwen `0.6163 -> 0.6219` (`+0.0056`, 91.7% win, `habitat 0.8000`); DS `0.6102 -> 0.6144` (`+0.0042`, `habitat 0.8321`).
+    - **Combined zero-API winners (`A2b + A4 ptuned`):** **Qwen `0.6232 C1 / 0.4984 C1+C2b / 0.4895 Micro`** (new overall best single-LLM + zero-API post-processing stack) and **DS `0.6205 C1 / 0.4772 C1+C2b / 0.5024 Micro`** (`+0.0103` C1, 94.4% boot win, first DS >0.50 Micro). Full report: `outputs/offline_error_fixes/offline_error_fixes.md`.
 4i. **Fine-tuning on the 908 (external review suggestion) — TESTED 30 Nov, negative result: keep it closed.**
     QLoRA Qwen2.5-7B on all 908 train papers reaches only **C1 0.2914** after fixing three bugs (target
     truncation, seq budget, missing chat template at inference): below Llama-8B prompted (0.3671) and far
@@ -1002,8 +1008,13 @@ confirmed run outright after the rawft redo fell back to 0.5917 on 28 Nov). Run-
 warning in phase 3), so treat small OFAT deltas as noise.
 **Qwen 3.6-27B recipe (own mechanisms, stacked + 1 Dec `--habitat-all`):** recipe +
 `--service-gate` + `--service-sharpen` + `--eco-type-land-rule` + `--habitat-all` =
-**C1 0.6163 / C1+C2b 0.4946 / Micro 0.4791 — NEW OVERALL BEST single pipeline** (habitat
+**C1 0.6163 / C1+C2b 0.4946 / Micro 0.4791 — best pure single-LLM pipeline** (habitat
 recall +10 points at the cost of some precision; DS rejected the same flag, provider split).
+Adding our **2 Dec zero-API post-processing winners** (`--taxon-group-map` A2b + `hab_v3d_ptuned`
+mini-transformer habitat union A4, 0 extra LLM calls, strictly train-derived) lifts **Qwen to
+C1 0.6232 / C1+C2b 0.4984 / Micro 0.4895** (89.3% bootstrap win) and **DeepSeek (`biknn`) to
+C1 0.6205 / C1+C2b 0.4772 / Micro 0.5024** (+1.03 C1, 94.4% bootstrap win, habitat 0.8321,
+species_group 0.6941 — see `scripts/offline_error_fixes_experiment.py`).
 Previous stacked value: **C1 0.6085 / C1+C2b 0.5030 / Micro 0.4653** — this BEATS Minh's architecture run on Qwen (0.5967 / 0.4553 / 0.4372; her run
 healthy 100/100) on all three metrics and wins 7 of 9 fields (service category +0.149, eco-type
 category +0.068, scientific names +0.052; she keeps habitat −0.062). Robustness finding, with
