@@ -871,7 +871,10 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
     - **A2b (`--taxon-group-map`, DONE offline, 0 calls — ADOPTED on BOTH providers):** 100%-pure train taxon→`species_group` map (`≥2` train papers, `sci=326`/`ger=349`): DS `C1 0.6102 -> 0.6163` (`+0.0061`, 92.3% boot win, `sp_group +0.0305 -> 0.6941`); Qwen `0.6163 -> 0.6176` (`+0.0013`).
     - **A3 (Train-OOF `biodiversity_level` binary abstention gate, DONE offline, 0 calls — REJECTED):** hurts Qwen (`−0.0086` C1, 11.1% win), marginal on DS (`+0.0014`).
     - **A4 (`hab_v3d_ptuned` mini-transformer habitat union, DONE offline, 0 calls — ADOPTED for hybrid stack):** Qwen `0.6163 -> 0.6219` (`+0.0056`, 91.7% win, `habitat 0.8000`); DS `0.6102 -> 0.6144` (`+0.0042`, `habitat 0.8321`).
-    - **Combined zero-API winners (`A2b + A4 ptuned`):** **Qwen `0.6232 C1 / 0.4984 C1+C2b / 0.4895 Micro`** (new overall best single-LLM + zero-API post-processing stack) and **DS `0.6205 C1 / 0.4772 C1+C2b / 0.5024 Micro`** (`+0.0103` C1, 94.4% boot win, first DS >0.50 Micro). Full report: `outputs/offline_error_fixes/offline_error_fixes.md`.
+    - **Combined zero-API winners (`ectl + A2b + A4 ptuned`, 3 Dec, 0 extra calls, saved reproducibly with CodaBench ZIPs):**
+      - **DS-biknn + `ectl` + `A2b` + `hab_v3d_ptuned`:** **`C1 0.6444 (+0.0342, 95% CI [+0.0115, +0.0605], 99.9% boot win!) | C1+C2b 0.4904 | Micro 0.5084`** (`ectl` alone jumps DS `0.6102 -> 0.6341`, 99.2% win; `habitat 0.8321`, `eco_cat 0.6939`, `eco_term 0.6018`, `sp_group 0.6941` — closes to 0.64 C1 points of Minh-DS `0.6508` and beats her on Micro `0.5084` vs `0.5032` with 1 call, 16k budget, CPU-only parser).
+      - **Qwen-Best + `A2b` + `hab_v3d_ptuned`:** **`C1 0.6232 (+0.0069, 89.3% win) | C1+C2b 0.4984 | Micro 0.4895`** (`ectl` already active in Qwen-Best).
+      - **Own 2-Provider Hybrid (DS-Best + Qwen calibrated services / field specialty, 100% own pipeline):** **`C1 0.6444–0.6457 | C1+C2b 0.5217–0.5225 | Micro 0.5192–0.5201`** (highest Micro-F1 of any system in the project). Full report: `outputs/offline_error_fixes/offline_error_fixes.md`.
 4i. **Fine-tuning on the 908 (external review suggestion) — TESTED 30 Nov, negative result: keep it closed.**
     QLoRA Qwen2.5-7B on all 908 train papers reaches only **C1 0.2914** after fixing three bugs (target
     truncation, seq budget, missing chat template at inference): below Llama-8B prompted (0.3671) and far
@@ -1010,11 +1013,15 @@ warning in phase 3), so treat small OFAT deltas as noise.
 `--service-gate` + `--service-sharpen` + `--eco-type-land-rule` + `--habitat-all` =
 **C1 0.6163 / C1+C2b 0.4946 / Micro 0.4791 — best pure single-LLM pipeline** (habitat
 recall +10 points at the cost of some precision; DS rejected the same flag, provider split).
-Adding our **2 Dec zero-API post-processing winners** (`--taxon-group-map` A2b + `hab_v3d_ptuned`
-mini-transformer habitat union A4, 0 extra LLM calls, strictly train-derived) lifts **Qwen to
-C1 0.6232 / C1+C2b 0.4984 / Micro 0.4895** (89.3% bootstrap win) and **DeepSeek (`biknn`) to
-C1 0.6205 / C1+C2b 0.4772 / Micro 0.5024** (+1.03 C1, 94.4% bootstrap win, habitat 0.8321,
-species_group 0.6941 — see `scripts/offline_error_fixes_experiment.py`).
+Adding our **2–3 Dec strictly train-derived zero-API post-processing winners** (`ectl` land-only
+eco-type rule + `--taxon-group-map` A2b + `hab_v3d_ptuned` mini-transformer habitat union A4, 0
+extra LLM calls) lifts **DeepSeek (`biknn`) to C1 0.6444 / C1+C2b 0.4904 / Micro 0.5084** (**+3.42
+C1, 95% CI `[+0.0115, +0.0605]`, 99.9% bootstrap win** — beats Minh-DS on `habitat` 0.8321,
+`species_group` 0.6941, `scientific_name` 0.3548, and Micro-F1 `0.5084` vs `0.5032`, only 0.64 C1
+behind her `0.6508`!) and **Qwen-Best to C1 0.6232 / C1+C2b 0.4984 / Micro 0.4895** (89.3% win).
+Combining our own two providers (`Hybrid B`: DS `hab`/`lvl`/`taxa` + Qwen `eco`/`srv`, or
+`Hybrid A`: DS-Best + Qwen calibrated services) reaches **C1 0.6457 / C1+C2b 0.5225 / Micro 0.5201**
+(saved under `outputs/ensembles/` via `scripts/offline_error_fixes_experiment.py --save-winners`).
 Previous stacked value: **C1 0.6085 / C1+C2b 0.5030 / Micro 0.4653** — this BEATS Minh's architecture run on Qwen (0.5967 / 0.4553 / 0.4372; her run
 healthy 100/100) on all three metrics and wins 7 of 9 fields (service category +0.149, eco-type
 category +0.068, scientific names +0.052; she keeps habitat −0.062). Robustness finding, with

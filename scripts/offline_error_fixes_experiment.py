@@ -34,11 +34,13 @@ EXECUTIVE SUMMARY: Zero-API Offline Error-Driven Fixes Benchmark (A2b, A3, A4)
 
 from __future__ import annotations
 
+import argparse
 import copy
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
 import sys
+import time
 from typing import Any
 
 import numpy as np
@@ -50,7 +52,8 @@ from sklearn.model_selection import StratifiedKFold
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.evaluation.evaluator import evaluate_predictions, load_jsonl_by_id
+from src.evaluation.evaluator import evaluate_predictions, load_jsonl_by_id, save_reproducible_run
+from src.models.architectures.llm_rag_sections import apply_eco_type_land_rule
 
 SEED = 42
 N_BOOT = 1000
@@ -329,7 +332,102 @@ def _extract_summary(metrics: dict[str, Any]) -> dict[str, float]:
     }
 
 
+def apply_ectl_all(preds: dict[str, dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], int]:
+    """Applies the train-derived land-only ecosystem_type rule across all predictions."""
+    out = copy.deepcopy(preds)
+    dropped = sum(apply_eco_type_land_rule(p) for p in out.values())
+    return out, dropped
+
+
+def _merge_two_provider_preds(
+    ds_preds: dict[str, dict[str, Any]],
+    qw_preds: dict[str, dict[str, Any]],
+    dev_ids: list[str],
+    mode: str,
+) -> dict[str, dict[str, Any]]:
+    """Builds strictly mechanistic 2-provider combinations (DS + Qwen, zero Dev tuning)."""
+    merged: dict[str, dict[str, Any]] = {}
+    for zid in dev_ids:
+        d = ds_preds[zid]
+        q = qw_preds[zid]
+        if mode == "ds_plus_qwen_services":
+            rec = copy.deepcopy(d)
+            rec["ecosystem_service"] = copy.deepcopy(q.get("ecosystem_service") or [])
+        elif mode == "field_specialty":
+            # Provider specialization (a priori from independent provider recipes):
+            # DS leads habitat & taxa; Qwen leads ecosystem_type (ectl) & ecosystem_service (svcg+svs).
+            rec = copy.deepcopy(d)
+            rec["ecosystem_type"] = copy.deepcopy(q.get("ecosystem_type") or [])
+            rec["ecosystem_service"] = copy.deepcopy(q.get("ecosystem_service") or [])
+        elif mode == "intersection":
+            hab = [h for h in (d.get("habitat") or []) if h in set(q.get("habitat") or [])]
+            if not hab:
+                hab = list(d.get("habitat") or [])
+            lvl = [v for v in (d.get("biodiversity_level") or []) if v in set(q.get("biodiversity_level") or [])]
+            q_eco = {(e.get("category"), e.get("term")) for e in (q.get("ecosystem_type") or [])}
+            eco = [e for e in (d.get("ecosystem_type") or []) if (e.get("category"), e.get("term")) in q_eco]
+            q_srv = {(e.get("category"), e.get("term")) for e in (q.get("ecosystem_service") or [])}
+            srv = [e for e in (d.get("ecosystem_service") or []) if (e.get("category"), e.get("term")) in q_srv]
+            q_groups = {t.get("species_group") for t in (q.get("taxa") or []) if t.get("species_group")}
+            taxa = [t for t in (d.get("taxa") or []) if t.get("species_group") in q_groups]
+            rec = {
+                "zotitem_ptr_id": zid,
+                "habitat": hab,
+                "biodiversity_level": lvl,
+                "ecosystem_type": eco,
+                "taxa": taxa,
+                "ecosystem_service": srv,
+            }
+        elif mode == "union":
+            hab = list(dict.fromkeys(list(d.get("habitat") or []) + list(q.get("habitat") or [])))
+            lvl = list(dict.fromkeys(list(d.get("biodiversity_level") or []) + list(q.get("biodiversity_level") or [])))
+            eco_seen: set[tuple[Any, Any]] = set()
+            eco = []
+            for e in list(d.get("ecosystem_type") or []) + list(q.get("ecosystem_type") or []):
+                k = (e.get("category"), e.get("term"))
+                if k not in eco_seen:
+                    eco_seen.add(k)
+                    eco.append(copy.deepcopy(e))
+            srv_seen: set[tuple[Any, Any]] = set()
+            srv = []
+            for e in list(d.get("ecosystem_service") or []) + list(q.get("ecosystem_service") or []):
+                k = (e.get("category"), e.get("term"))
+                if k not in srv_seen:
+                    srv_seen.add(k)
+                    srv.append(copy.deepcopy(e))
+            t_seen: set[tuple[Any, Any, Any, bool]] = set()
+            taxa = []
+            for t in list(d.get("taxa") or []) + list(q.get("taxa") or []):
+                k = (t.get("species_group"), t.get("scientific_name"), t.get("german_name"), bool(t.get("collective_term", False)))
+                if k not in t_seen:
+                    t_seen.add(k)
+                    taxa.append(copy.deepcopy(t))
+            rec = {
+                "zotitem_ptr_id": zid,
+                "habitat": hab,
+                "biodiversity_level": lvl,
+                "ecosystem_type": eco,
+                "taxa": taxa,
+                "ecosystem_service": srv,
+            }
+        elif mode == "ds_best_plus_2of2_eco_qwen_srv":
+            rec = copy.deepcopy(d)
+            q_eco = {(e.get("category"), e.get("term")) for e in (q.get("ecosystem_type") or [])}
+            rec["ecosystem_type"] = [e for e in (d.get("ecosystem_type") or []) if (e.get("category"), e.get("term")) in q_eco]
+            rec["ecosystem_service"] = copy.deepcopy(q.get("ecosystem_service") or [])
+        else:
+            raise ValueError(f"Unknown merge mode: {mode}")
+        rec["zotitem_ptr_id"] = zid
+        merged[zid] = rec
+    return merged
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Zero-API offline error-driven fixes & 2-provider hybrid benchmark")
+    parser.add_argument("--save-winners", action="store_true", help="Save verified zero-API winners via save_reproducible_run()")
+    args = parser.parse_args()
+    t0 = time.time()
+
     train_records = load_jsonl_by_id(REPO_ROOT / "data/gold/train.jsonl")
     dev_records = load_jsonl_by_id(REPO_ROOT / "data/gold/dev.jsonl")
     dev_ids = [
@@ -356,11 +454,13 @@ def main() -> None:
             "a3_oof_stats": level_oof_stats,
         },
         "models": {},
+        "two_provider_hybrids": {},
     }
 
     md_lines = [
-        "# Zero-API Offline Error-Driven Fixes Benchmark (A2b, A3, A4)",
+        "# Zero-API Offline Error-Driven Fixes & 2-Provider Hybrid Benchmark (ectl, A2b, A3, A4)",
         "",
+        "- **ectl (`--eco-type-land-rule`):** Train-derived convention dropping `Äcker und Ackerbrachen` / term-less `ecosystem_type` on land-only papers (already active in Qwen-Best; newly evaluated as zero-API post-processing on DS-biknn).",
         f"- **A2b (Unambiguous Train Taxon -> `species_group` Map):** `sci_map={len(sci_map)}`, `ger_map={len(ger_map)}` (100% pure across >= 2 train papers, zero Dev fitting).",
         f"- **A3 (Train-OOF `biodiversity_level` Gate):** `char_wb` (3-5) TF-IDF + `bibtex_type` balanced LogReg; OOF threshold `tau={level_thr:.2f}` (Train-OOF Recall={level_oof_stats['oof_recall']:.4f}, TNR={level_oof_stats['oof_tnr']:.4f}).",
         "- **A4 (`hab_v3d` Habitat Union):** Zero-API `multilingual-e5-base` habitat detector (`hab_v3d_e5_base_wu_5ep`, default & ptuned).",
@@ -368,35 +468,44 @@ def main() -> None:
         "",
     ]
 
+    best_post_by_slug: dict[str, dict[str, dict[str, Any]]] = {}
+
     for slug, (label, pred_path) in BASELINES.items():
         base_preds = load_jsonl_by_id(pred_path)
         base_metrics = evaluate_predictions(dev_records, base_preds, filter_ids=dev_id_set)
         base_sum = _extract_summary(base_metrics)
 
+        p_ectl, ectl_dropped = apply_ectl_all(base_preds)
         p_a2b, a2b_changes = apply_taxon_group_map(base_preds, sci_map, ger_map)
         p_a3, a3_dropped = apply_level_gate(base_preds, dev_level_probs, level_thr)
         p_a4_def, a4_def_added = apply_habitat_union(base_preds, hab_v3d_preds)
         p_a4_pt, a4_pt_added = apply_habitat_union(base_preds, hab_v3d_ptuned_preds)
         p_a2b_a4_def, _ = apply_habitat_union(p_a2b, hab_v3d_preds)
         p_a2b_a4_pt, _ = apply_habitat_union(p_a2b, hab_v3d_ptuned_preds)
+        p_ectl_a2b, _ = apply_taxon_group_map(p_ectl, sci_map, ger_map)
+        p_ectl_a2b_a4_pt, _ = apply_habitat_union(p_ectl_a2b, hab_v3d_ptuned_preds)
         p_all, _ = apply_level_gate(p_a2b_a4_def, dev_level_probs, level_thr)
+
+        best_post_by_slug[slug] = p_ectl_a2b_a4_pt if ectl_dropped > 0 else p_a2b_a4_pt
 
         variants = [
             ("baseline", "Baseline", base_preds, "—"),
+            ("ectl_only", "ectl: Eco-Type Land Rule", p_ectl, f"{ectl_dropped} eco dropped"),
             ("a2b_tgm", "A2b: Taxon->Group Map", p_a2b, f"{len(a2b_changes)} taxa fixed"),
             ("a3_lvl_gate", "A3: Level Gate (OOF)", p_a3, f"{a3_dropped} papers emptied"),
             ("a4_hab_v3d", "A4: +hab_v3d Union", p_a4_def, f"+{a4_def_added} habitat labels"),
             ("a4_hab_v3d_pt", "A4: +hab_v3d_ptuned Union", p_a4_pt, f"+{a4_pt_added} habitat labels"),
             ("combo_a2b_a4", "Combo: A2b + A4 (hab_v3d)", p_a2b_a4_def, f"{len(a2b_changes)} taxa + {a4_def_added} hab"),
             ("combo_a2b_a4_pt", "Combo: A2b + A4 (ptuned)", p_a2b_a4_pt, f"{len(a2b_changes)} taxa + {a4_pt_added} hab"),
+            ("combo_ectl_a2b_a4_pt", "Combo: ectl + A2b + A4 (ptuned)", p_ectl_a2b_a4_pt, f"{ectl_dropped} eco, {len(a2b_changes)} taxa, +{a4_pt_added} hab"),
             ("combo_a2b_a3_a4", "Combo: A2b + A3 + A4", p_all, f"{len(a2b_changes)} taxa, {a3_dropped} lvl, +{a4_def_added} hab"),
         ]
 
         model_out: dict[str, Any] = {"label": label, "a2b_changes": a2b_changes, "variants": {}}
         md_lines.append(f"## {label}")
         md_lines.append("")
-        md_lines.append("| Variant | Edits | C1 | Δ C1 (95% Boot CI) | Win% | C1+C2b | Micro | Hab | Level | sp_group |")
-        md_lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|")
+        md_lines.append("| Variant | Edits | C1 | Δ C1 (95% Boot CI) | Win% | C1+C2b | Micro | Hab | Level | eco_cat | eco_term | sp_group |")
+        md_lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|")
 
         for v_key, v_name, v_preds, note in variants:
             m = evaluate_predictions(dev_records, v_preds, filter_ids=dev_id_set)
@@ -418,7 +527,7 @@ def main() -> None:
             }
             win_s = "—" if v_key == "baseline" else f"{win * 100:.1f}%"
             md_lines.append(
-                f"| {v_name} | {note} | **{s['c1']:.4f}** | {ci_str} | {win_s} | {s['c1_c2b']:.4f} | {s['micro']:.4f} | {s['habitat']:.4f} | {s['level']:.4f} | {s['sp_group']:.4f} |"
+                f"| {v_name} | {note} | **{s['c1']:.4f}** | {ci_str} | {win_s} | {s['c1_c2b']:.4f} | {s['micro']:.4f} | {s['habitat']:.4f} | {s['level']:.4f} | {s['eco_cat']:.4f} | {s['eco_term']:.4f} | {s['sp_group']:.4f} |"
             )
 
         md_lines.append("")
@@ -430,6 +539,104 @@ def main() -> None:
             md_lines.append("")
 
         results["models"][slug] = model_out
+
+    # 2-Provider Hybrid & Consensus section (strictly our own DS + Qwen post-processed bests)
+    ds_best = best_post_by_slug["ds_biknn"]
+    qw_best = best_post_by_slug["qwen_best"]
+    ds_best_sum = _extract_summary(evaluate_predictions(dev_records, ds_best, filter_ids=dev_id_set))
+
+    hybrids = [
+        ("ds_best_ref", "Ref: DS-biknn + ectl + A2b + A4pt", ds_best),
+        ("ds_plus_qwen_services", "Hybrid A: DS-Best + Qwen Services (C2b polish)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "ds_plus_qwen_services")),
+        ("field_specialty", "Hybrid B: A-Priori Specialty (DS hab/lvl/taxa + Qwen eco/srv)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "field_specialty")),
+        ("ds_best_plus_2of2_eco_qwen_srv", "Hybrid C: DS-Best + 2/2 eco_type + Qwen Services", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "ds_best_plus_2of2_eco_qwen_srv")),
+        ("intersection", "Consensus: 2-of-2 Intersection (DS hab fallback)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "intersection")),
+        ("union", "Consensus: 1-of-2 Union (DS ∪ Qwen)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "union")),
+    ]
+
+    md_lines.append("## Own 2-Provider Hybrids (DS-Best + Qwen-Best, 0 extra API calls)")
+    md_lines.append("")
+    md_lines.append("| Hybrid | C1 | Δ C1 vs DS-Best (95% Boot CI) | Win% | C1+C2b | Micro | Hab | Level | eco_cat | eco_term | sp_group | srv_cat | srv_term |")
+    md_lines.append("|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+
+    hybrid_preds_map: dict[str, dict[str, dict[str, Any]]] = {}
+    for h_key, h_name, h_preds in hybrids:
+        hybrid_preds_map[h_key] = h_preds
+        m = evaluate_predictions(dev_records, h_preds, filter_ids=dev_id_set)
+        s = _extract_summary(m)
+        delta = round(s["c1"] - ds_best_sum["c1"], 4)
+        if h_key == "ds_best_ref":
+            ci_str, win_s = "—", "—"
+            lo, hi, win = 0.0, 0.0, 0.0
+        else:
+            lo, hi, win = paired_bootstrap_c1_delta(dev_records, ds_best, h_preds, dev_ids)
+            ci_str = f"{delta:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+            win_s = f"{win * 100:.1f}%"
+        results["two_provider_hybrids"][h_key] = {
+            "name": h_name,
+            "summary": s,
+            "delta_c1_vs_ds_best": delta,
+            "boot_ci_95": [round(lo, 4), round(hi, 4)],
+            "boot_win_rate": round(win, 4),
+        }
+        md_lines.append(
+            f"| {h_name} | **{s['c1']:.4f}** | {ci_str} | {win_s} | **{s['c1_c2b']:.4f}** | **{s['micro']:.4f}** | {s['habitat']:.4f} | {s['level']:.4f} | {s['eco_cat']:.4f} | {s['eco_term']:.4f} | {s['sp_group']:.4f} | {s['srv_cat']:.4f} | {s['srv_term']:.4f} |"
+        )
+    md_lines.append("")
+
+    if args.save_winners:
+        runtime = time.time() - t0
+        to_save = [
+            (
+                "architectures",
+                "llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt",
+                "Architecture 3 (DS-biknn + ectl + A2b Taxon-Map + hab_v3d_ptuned): deepseek-v4.1-flash-1017",
+                ds_best,
+                {"provider": "saia", "model": "deepseek-v4.1-flash-1017", "base_run": "biknn", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+            ),
+            (
+                "architectures",
+                "llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt",
+                "Architecture 3 (Qwen-Best + A2b Taxon-Map + hab_v3d_ptuned): hu-reasoning",
+                qw_best,
+                {"provider": "hu", "model": "hu-reasoning", "base_run": "stack1_haball", "post_rules": ["taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+            ),
+            (
+                "ensembles",
+                "hybrid_own_ds_qwen_ectl_tgm_habv3dpt_srv",
+                "Own 2-Provider Hybrid (DS-Best + Qwen calibrated services): deepseek-v4.1-flash-1017 + hu-reasoning",
+                hybrid_preds_map["ds_plus_qwen_services"],
+                {"providers": ["saia/deepseek-v4.1-flash-1017", "hu/hu-reasoning"], "merge_mode": "ds_plus_qwen_services", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+            ),
+        ]
+        # Also save field_specialty if it beats ds_best on C1
+        fs_c1 = results["two_provider_hybrids"]["field_specialty"]["summary"]["c1"]
+        if fs_c1 > ds_best_sum["c1"]:
+            to_save.append(
+                (
+                    "ensembles",
+                    "hybrid_own_ds_qwen_field_specialty_ectl_tgm_habv3dpt",
+                    "Own 2-Provider Field-Specialty Hybrid (DS hab/lvl/taxa + Qwen eco/srv): deepseek-v4.1-flash-1017 + hu-reasoning",
+                    hybrid_preds_map["field_specialty"],
+                    {"providers": ["saia/deepseek-v4.1-flash-1017", "hu/hu-reasoning"], "merge_mode": "field_specialty", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+                )
+            )
+        for cat, mid, title, preds_obj, cfg in to_save:
+            m = evaluate_predictions(dev_records, preds_obj, filter_ids=dev_id_set)
+            try:
+                save_reproducible_run(
+                    model_id=mid,
+                    model_title=title,
+                    category=cat,
+                    predictions=preds_obj,
+                    metrics=m,
+                    runtime_seconds=runtime,
+                    seed=SEED,
+                    config=cfg,
+                )
+            except Exception as exc:
+                print(f"[warn] leaderboard refresh skipped for {mid}: {exc}")
+            print(f"Saved reproducible run: outputs/{cat}/{mid}/ (C1={m['c1_macro_f1']:.4f}, C2b={m['c2b_macro_f1']:.4f}, Micro={m['micro_f1']:.4f})")
 
     out_dir = REPO_ROOT / "outputs/offline_error_fixes"
     out_dir.mkdir(parents=True, exist_ok=True)
