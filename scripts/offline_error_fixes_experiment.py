@@ -339,6 +339,41 @@ def apply_ectl_all(preds: dict[str, dict[str, Any]]) -> tuple[dict[str, dict[str
     return out, dropped
 
 
+def derive_sparse_level_doctypes(
+    train_records: dict[str, dict[str, Any]],
+    min_count: int = 10,
+    min_empty_rate: float = 0.80,
+) -> set[str]:
+    """Selects bibtex_types whose biodiversity_level is >=min_empty_rate empty on Train-908."""
+    by_bt: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for rec in train_records.values():
+        bt = str(rec.get("bibtex_type") or "unknown").strip().lower()
+        by_bt[bt].append(rec)
+    sparse: set[str] = set()
+    for bt, recs in by_bt.items():
+        if len(recs) >= min_count:
+            empty_rate = sum(1 for r in recs if not r.get("biodiversity_level")) / len(recs)
+            if empty_rate >= min_empty_rate:
+                sparse.add(bt)
+    return sparse
+
+
+def apply_doctype_level_abstention(
+    preds: dict[str, dict[str, Any]],
+    records: dict[str, dict[str, Any]],
+    sparse_doctypes: set[str],
+) -> tuple[dict[str, dict[str, Any]], int]:
+    """Drops biodiversity_level on train-derived sparse-level bibtex_types (>=80% empty on train)."""
+    out = copy.deepcopy(preds)
+    dropped_papers = 0
+    for zid, pred in out.items():
+        bt = str((records.get(zid) or {}).get("bibtex_type") or "").strip().lower()
+        if bt in sparse_doctypes and pred.get("biodiversity_level"):
+            pred["biodiversity_level"] = []
+            dropped_papers += 1
+    return out, dropped_papers
+
+
 def _merge_two_provider_preds(
     ds_preds: dict[str, dict[str, Any]],
     qw_preds: dict[str, dict[str, Any]],
@@ -438,6 +473,7 @@ def main() -> None:
     dev_id_set = set(dev_ids)
 
     sci_map, ger_map = build_unambiguous_taxon_group_maps(train_records, min_papers=2)
+    sparse_lvl_doctypes = derive_sparse_level_doctypes(train_records, min_count=10, min_empty_rate=0.80)
     dev_level_probs, level_thr, level_oof_stats = fit_level_abstention_gate(
         train_records, dev_records, dev_ids, target_oof_recall=0.92
     )
@@ -450,6 +486,7 @@ def main() -> None:
             "n_boot": N_BOOT,
             "a2b_sci_map_size": len(sci_map),
             "a2b_ger_map_size": len(ger_map),
+            "r2d_sparse_level_doctypes": sorted(sparse_lvl_doctypes),
             "a3_level_threshold": level_thr,
             "a3_oof_stats": level_oof_stats,
         },
@@ -458,10 +495,11 @@ def main() -> None:
     }
 
     md_lines = [
-        "# Zero-API Offline Error-Driven Fixes & 2-Provider Hybrid Benchmark (ectl, A2b, A3, A4)",
+        "# Zero-API Offline Error-Driven Fixes & 2-Provider Hybrid Benchmark (ectl, A2b, A3, A4, R2d)",
         "",
         "- **ectl (`--eco-type-land-rule`):** Train-derived convention dropping `Äcker und Ackerbrachen` / term-less `ecosystem_type` on land-only papers (already active in Qwen-Best; newly evaluated as zero-API post-processing on DS-biknn).",
         f"- **A2b (Unambiguous Train Taxon -> `species_group` Map):** `sci_map={len(sci_map)}`, `ger_map={len(ger_map)}` (100% pure across >= 2 train papers, zero Dev fitting).",
+        f"- **R2d (Train-908 >=80%-Empty DocType Level Gate):** `bibtex_type in {sorted(sparse_lvl_doctypes)}` -> `biodiversity_level=[]` (Train-908 empty rates: book 89.7%, misc 87.5%, incollection 81.8%; zero Dev fitting).",
         f"- **A3 (Train-OOF `biodiversity_level` Gate):** `char_wb` (3-5) TF-IDF + `bibtex_type` balanced LogReg; OOF threshold `tau={level_thr:.2f}` (Train-OOF Recall={level_oof_stats['oof_recall']:.4f}, TNR={level_oof_stats['oof_tnr']:.4f}).",
         "- **A4 (`hab_v3d` Habitat Union):** Zero-API `multilingual-e5-base` habitat detector (`hab_v3d_e5_base_wu_5ep`, default & ptuned).",
         f"- **Bootstrap:** {N_BOOT} paired resamples over Dev-100 (`seed={SEED}`).",
@@ -477,6 +515,7 @@ def main() -> None:
 
         p_ectl, ectl_dropped = apply_ectl_all(base_preds)
         p_a2b, a2b_changes = apply_taxon_group_map(base_preds, sci_map, ger_map)
+        p_r2d, r2d_dropped = apply_doctype_level_abstention(base_preds, dev_records, sparse_lvl_doctypes)
         p_a3, a3_dropped = apply_level_gate(base_preds, dev_level_probs, level_thr)
         p_a4_def, a4_def_added = apply_habitat_union(base_preds, hab_v3d_preds)
         p_a4_pt, a4_pt_added = apply_habitat_union(base_preds, hab_v3d_ptuned_preds)
@@ -484,20 +523,25 @@ def main() -> None:
         p_a2b_a4_pt, _ = apply_habitat_union(p_a2b, hab_v3d_ptuned_preds)
         p_ectl_a2b, _ = apply_taxon_group_map(p_ectl, sci_map, ger_map)
         p_ectl_a2b_a4_pt, _ = apply_habitat_union(p_ectl_a2b, hab_v3d_ptuned_preds)
+        p_ectl_a2b_a4_pt_r2d, r2d_combo_dropped = apply_doctype_level_abstention(
+            p_ectl_a2b_a4_pt, dev_records, sparse_lvl_doctypes
+        )
         p_all, _ = apply_level_gate(p_a2b_a4_def, dev_level_probs, level_thr)
 
-        best_post_by_slug[slug] = p_ectl_a2b_a4_pt if ectl_dropped > 0 else p_a2b_a4_pt
+        best_post_by_slug[slug] = p_ectl_a2b_a4_pt_r2d
 
         variants = [
             ("baseline", "Baseline", base_preds, "—"),
             ("ectl_only", "ectl: Eco-Type Land Rule", p_ectl, f"{ectl_dropped} eco dropped"),
             ("a2b_tgm", "A2b: Taxon->Group Map", p_a2b, f"{len(a2b_changes)} taxa fixed"),
+            ("r2d_dt_lvl", "R2d: DocType>=80% Level Gate", p_r2d, f"{r2d_dropped} papers emptied"),
             ("a3_lvl_gate", "A3: Level Gate (OOF)", p_a3, f"{a3_dropped} papers emptied"),
             ("a4_hab_v3d", "A4: +hab_v3d Union", p_a4_def, f"+{a4_def_added} habitat labels"),
             ("a4_hab_v3d_pt", "A4: +hab_v3d_ptuned Union", p_a4_pt, f"+{a4_pt_added} habitat labels"),
             ("combo_a2b_a4", "Combo: A2b + A4 (hab_v3d)", p_a2b_a4_def, f"{len(a2b_changes)} taxa + {a4_def_added} hab"),
             ("combo_a2b_a4_pt", "Combo: A2b + A4 (ptuned)", p_a2b_a4_pt, f"{len(a2b_changes)} taxa + {a4_pt_added} hab"),
             ("combo_ectl_a2b_a4_pt", "Combo: ectl + A2b + A4 (ptuned)", p_ectl_a2b_a4_pt, f"{ectl_dropped} eco, {len(a2b_changes)} taxa, +{a4_pt_added} hab"),
+            ("combo_ectl_a2b_a4_pt_r2d", "Combo: ectl + A2b + A4pt + R2d", p_ectl_a2b_a4_pt_r2d, f"{ectl_dropped} eco, {len(a2b_changes)} taxa, +{a4_pt_added} hab, {r2d_combo_dropped} lvl"),
             ("combo_a2b_a3_a4", "Combo: A2b + A3 + A4", p_all, f"{len(a2b_changes)} taxa, {a3_dropped} lvl, +{a4_def_added} hab"),
         ]
 
@@ -546,10 +590,10 @@ def main() -> None:
     ds_best_sum = _extract_summary(evaluate_predictions(dev_records, ds_best, filter_ids=dev_id_set))
 
     hybrids = [
-        ("ds_best_ref", "Ref: DS-biknn + ectl + A2b + A4pt", ds_best),
-        ("ds_plus_qwen_services", "Hybrid A: DS-Best + Qwen Services (C2b polish)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "ds_plus_qwen_services")),
+        ("ds_best_ref", "Ref: DS-biknn + ectl + A2b + A4pt + R2d", ds_best),
+        ("ds_plus_qwen_services", "Hybrid A: DS-Best+R2d + Qwen Services (C2b polish)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "ds_plus_qwen_services")),
         ("field_specialty", "Hybrid B: A-Priori Specialty (DS hab/lvl/taxa + Qwen eco/srv)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "field_specialty")),
-        ("ds_best_plus_2of2_eco_qwen_srv", "Hybrid C: DS-Best + 2/2 eco_type + Qwen Services", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "ds_best_plus_2of2_eco_qwen_srv")),
+        ("ds_best_plus_2of2_eco_qwen_srv", "Hybrid C: DS-Best+R2d + 2/2 eco_type + Qwen Services", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "ds_best_plus_2of2_eco_qwen_srv")),
         ("intersection", "Consensus: 2-of-2 Intersection (DS hab fallback)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "intersection")),
         ("union", "Consensus: 1-of-2 Union (DS ∪ Qwen)", _merge_two_provider_preds(ds_best, qw_best, dev_ids, "union")),
     ]
@@ -589,24 +633,24 @@ def main() -> None:
         to_save = [
             (
                 "architectures",
-                "llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt",
-                "Architecture 3 (DS-biknn + ectl + A2b Taxon-Map + hab_v3d_ptuned): deepseek-v4.1-flash-1017",
+                "llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt_r2d",
+                "Architecture 3 (DS-biknn + ectl + A2b + hab_v3d_ptuned + R2d DocType Level Gate): deepseek-v4.1-flash-1017",
                 ds_best,
-                {"provider": "saia", "model": "deepseek-v4.1-flash-1017", "base_run": "biknn", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+                {"provider": "saia", "model": "deepseek-v4.1-flash-1017", "base_run": "biknn", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union", "r2d_sparse_level_doctypes"]},
             ),
             (
                 "architectures",
-                "llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt",
-                "Architecture 3 (Qwen-Best + A2b Taxon-Map + hab_v3d_ptuned): hu-reasoning",
+                "llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt_r2d",
+                "Architecture 3 (Qwen-Best + A2b + hab_v3d_ptuned + R2d DocType Level Gate): hu-reasoning",
                 qw_best,
-                {"provider": "hu", "model": "hu-reasoning", "base_run": "stack1_haball", "post_rules": ["taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+                {"provider": "hu", "model": "hu-reasoning", "base_run": "stack1_haball", "post_rules": ["taxon_group_map_ge2", "hab_v3d_ptuned_union", "r2d_sparse_level_doctypes"]},
             ),
             (
                 "ensembles",
-                "hybrid_own_ds_qwen_ectl_tgm_habv3dpt_srv",
-                "Own 2-Provider Hybrid (DS-Best + Qwen calibrated services): deepseek-v4.1-flash-1017 + hu-reasoning",
+                "hybrid_own_ds_qwen_ectl_tgm_habv3dpt_r2d_srv",
+                "Own 2-Provider Hybrid (DS-Best+R2d + Qwen calibrated services): deepseek-v4.1-flash-1017 + hu-reasoning",
                 hybrid_preds_map["ds_plus_qwen_services"],
-                {"providers": ["saia/deepseek-v4.1-flash-1017", "hu/hu-reasoning"], "merge_mode": "ds_plus_qwen_services", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+                {"providers": ["saia/deepseek-v4.1-flash-1017", "hu/hu-reasoning"], "merge_mode": "ds_plus_qwen_services", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union", "r2d_sparse_level_doctypes"]},
             ),
         ]
         # Also save field_specialty if it beats ds_best on C1
@@ -615,10 +659,10 @@ def main() -> None:
             to_save.append(
                 (
                     "ensembles",
-                    "hybrid_own_ds_qwen_field_specialty_ectl_tgm_habv3dpt",
-                    "Own 2-Provider Field-Specialty Hybrid (DS hab/lvl/taxa + Qwen eco/srv): deepseek-v4.1-flash-1017 + hu-reasoning",
+                    "hybrid_own_ds_qwen_field_specialty_ectl_tgm_habv3dpt_r2d",
+                    "Own 2-Provider Field-Specialty Hybrid (DS hab/lvl/taxa + Qwen eco/srv + R2d): deepseek-v4.1-flash-1017 + hu-reasoning",
                     hybrid_preds_map["field_specialty"],
-                    {"providers": ["saia/deepseek-v4.1-flash-1017", "hu/hu-reasoning"], "merge_mode": "field_specialty", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union"]},
+                    {"providers": ["saia/deepseek-v4.1-flash-1017", "hu/hu-reasoning"], "merge_mode": "field_specialty", "post_rules": ["ectl", "taxon_group_map_ge2", "hab_v3d_ptuned_union", "r2d_sparse_level_doctypes"]},
                 )
             )
         for cat, mid, title, preds_obj, cfg in to_save:
