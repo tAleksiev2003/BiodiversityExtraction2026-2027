@@ -1203,6 +1203,7 @@ def build_v4_user_prompt(
     habitat_per_label: bool = False,
     index_enums: bool = False,
     taxa_group_rules: bool = False,
+    level_systematics: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1381,8 +1382,26 @@ def build_v4_user_prompt(
             'collectives or non-animals into "Andere Wirbellose" or "Gefäßpflanzen").\n'
         )
 
+    r13 = ""
+    target_meta = f"Title: {title}"
+    if level_systematics:
+        btype = str(rec.get("bibtex_type") or "unknown").strip()
+        target_meta = f"Title: {title} (bibtex_type: {btype})"
+        r13 = (
+            "R13 Biodiversity_level systematics: label biodiversity_level ONLY when THIS document "
+            "quantitatively measures, compares, or analyzes biodiversity metrics (species count/richness, "
+            "abundance, biomass, diversity indices, genetic/habitat metrics) — leave [] for chronicles, "
+            "field guides, brochures, species profiles, or general books/overviews (book/misc/incollection "
+            "rarely carry levels). Distinguish Artenvielfalt (species richness, Artenzahl, alpha-diversity "
+            "indices) from Zusammensetzung der Artengemeinschaft (community composition, abundance/biomass "
+            "comparisons, species inventories across sites/time, dissimilarity — do NOT default every "
+            "abundance/community study to Artenvielfalt). Include Habitatdiversität when the study examines "
+            "the state, decline, heterogeneity, mosaic, or conservation of habitats/biotopes (e.g. wetlands, "
+            "floodplains, field margins, landscapes), even without a numeric diversity index.\n"
+        )
+
     return (
-        f"## Task\nRead the text below (Title: {title}) and fill the record described in \"Fields\". "
+        f"## Task\nRead the text below ({target_meta}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
         f"## Fields\n"
         f"{hab_line}"
@@ -1404,6 +1423,7 @@ def build_v4_user_prompt(
         f"{r10}"
         f"{r11}"
         f"{r12}"
+        f"{r13}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1494,6 +1514,7 @@ def main() -> None:
     parser.add_argument("--doctype-knn", action="store_true", help="Stratum-aware kNN retrieval (prefer same article/non-article document regime)")
     parser.add_argument("--taxa-group-rules", action="store_true", help="Add R12 species_group disambiguation for Andere and Andere Pflanzen in v4 prompt")
     parser.add_argument("--taxon-group-map", action="store_true", help="Post-process taxa.species_group via 100%%-pure train taxon->group map (>=2 train papers)")
+    parser.add_argument("--level-systematics", action="store_true", help="Expose target bibtex_type + R13 train-derived biodiversity_level systematics in v4 prompt")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1609,6 +1630,7 @@ def main() -> None:
         "_dtknn" if args.doctype_knn else "",
         "_tgrp" if args.taxa_group_rules else "",
         "_tgm" if args.taxon_group_map else "",
+        "_lvlsys" if args.level_systematics else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1692,6 +1714,7 @@ def main() -> None:
                     habitat_per_label=args.habitat_per_label,
                     index_enums=args.index_enums,
                     taxa_group_rules=args.taxa_group_rules,
+                    level_systematics=args.level_systematics,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -1832,6 +1855,7 @@ def main() -> None:
                 "doctype_knn": args.doctype_knn,
                 "taxa_group_rules": args.taxa_group_rules,
                 "taxon_group_map": args.taxon_group_map,
+                "level_systematics": args.level_systematics,
             },
         )
 
