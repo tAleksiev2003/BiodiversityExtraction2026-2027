@@ -14,7 +14,6 @@ This document defines the mandatory coding, architectural, and workflow standard
   agent's `.tmp_habitat_bundle/` with gold data was swept into a public-GitHub commit; purged via
   filter-branch + force-push.)
 - **Server Workflow (lenlenovo) — always sync before runs:** Long benchmark runs execute on the home server `lenlenovo` (`~/Home/BiodiversityExtraction2026-2027`, fresh clone; origin = Gitea mirror on lenserver-hp, reachable via Tailscale). Code is developed **locally** and pushed to Gitea/GitHub, so before starting or evaluating any run on the server: `git fetch && git pull` (code) and `git -C ~/Home/BiodiversityExtraction2026-2027-data pull` + `git lfs pull` (data). Never edit code directly on the server — changes made there will be silently overwritten by the next pull.
-- **SAIA Daily Quota Cap (max 50%):** Reserve **at most 50% of the daily SAIA quota (~400 calls/day out of 800)** for BiodiversityExtraction runs so the remaining half stays free for the user's other work. Run SAIA jobs strictly sequentially and never queue more than ~400 SAIA requests within one daily quota window.
 
 ---
 

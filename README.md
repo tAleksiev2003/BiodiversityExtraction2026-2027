@@ -859,15 +859,15 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
 4j. **eco_type improvement stack (PARTIALLY TESTED 1–2 Dec):**
     (1) **Term candidate-menu prompting** — classifier per-paper term probabilities (46-term list) as
     a per-paper candidate menu in the v4 prompt; needs `supervised_baseline.py` to save probabilities;
-    (2) **Index decoding (`--index-enums`, Phase B)** — **TESTED on Qwen 1/2 Dec: REJECTED** (`C1 0.6163 -> 0.6053`, `eco_term 0.584 -> 0.561`, `eco_cat 0.718 -> 0.679`; habitat rose `+0.019` to `0.791`, but 46-term index errors hurt the target field). **DeepSeek run (`bio_idx_ds`) running 2 Dec** (provider-split check);
+    (2) **Index decoding (`--index-enums`, Phase B)** — **TESTED on BOTH providers (2 Dec): NOT ADOPTED for C1.** Qwen: `C1 0.6163 -> 0.6053` (`eco_term 0.584 -> 0.561`, `eco_cat 0.718 -> 0.679`). DeepSeek: `C1 0.6102 -> 0.6036` (−0.0066), though `C1+C2b` rose `+0.0122` (`0.4837`) and `Micro` rose `+0.0111` (`0.5012`) via eco/taxa-names/services;
     (3) **ectl extensions** — post-hoc term->category correction using the verified train mapping + aquatic inverse rule;
     (4) window-detector (agent V2) as a second candidate source for the menu (milestone-2 fusion).
     Target: eco_term 0.569 -> 0.62-0.68 = +1-2 C1 points over stack1. Baselines: our stack1 category 0.727
     (beats Minh 0.719 — won via ectl), term 0.569 vs her 0.620.
-4k. **Error-driven 4-approach wave (2 Dec, `scripts/offline_error_fixes_experiment.py` + `llm_rag_sections.py`, both providers):**
+4k. **Error-driven 4-approach wave (2–3 Dec, `scripts/offline_error_fixes_experiment.py` + `llm_rag_sections.py`, ALL 4 COMPLETE on both providers):**
     Derived from a strata/error audit showing Marker-routed papers (`N=35`, C1 `0.6174` Qwen / `0.6141` DS) match Normal GROBID (`N=65`, `0.6156` / `0.6085`), while `non-article` docs (`N=49`, `0.4675–0.4994`) trail `article` (`N=51`, `0.6941–0.7177`) by 20–25 C1 points and `taxa.species_group` FNs cluster on `Andere` / `Andere Pflanzen`:
-    - **A1 (`--doctype-knn`, RUNNING on HU + QUEUED on SAIA):** stratum-aware kNN (`k-1` same `article`/`non-article` regime + 1 global topical match).
-    - **A2a (`--taxa-group-rules`, QUEUED on HU + SAIA):** `R12` prompt disambiguation for `Andere` & `Andere Pflanzen`.
+    - **A1 (`--doctype-knn`, DONE on both providers — REJECTED on C1):** Qwen `0.6163 -> 0.5933` (−0.0230); DS `0.6102 -> 0.6063` (−0.0039, though `level` jumped `0.400 -> 0.4375` and `Micro` hit `0.5028`). Topical similarity outweighs regime stratification at `k=3`.
+    - **A2a (`--taxa-group-rules`, DONE on both providers — REJECTED):** Qwen `0.6163 -> 0.6056` (`sp_group −0.025`); DS `0.6102 -> 0.5896` (`sp_group −0.036`). Strict biological rules in the prompt clash with DB conventions.
     - **A2b (`--taxon-group-map`, DONE offline, 0 calls — ADOPTED on BOTH providers):** 100%-pure train taxon→`species_group` map (`≥2` train papers, `sci=326`/`ger=349`): DS `C1 0.6102 -> 0.6163` (`+0.0061`, 92.3% boot win, `sp_group +0.0305 -> 0.6941`); Qwen `0.6163 -> 0.6176` (`+0.0013`).
     - **A3 (Train-OOF `biodiversity_level` binary abstention gate, DONE offline, 0 calls — REJECTED):** hurts Qwen (`−0.0086` C1, 11.1% win), marginal on DS (`+0.0014`).
     - **A4 (`hab_v3d_ptuned` mini-transformer habitat union, DONE offline, 0 calls — ADOPTED for hybrid stack):** Qwen `0.6163 -> 0.6219` (`+0.0056`, 91.7% win, `habitat 0.8000`); DS `0.6102 -> 0.6144` (`+0.0042`, `habitat 0.8321`).
