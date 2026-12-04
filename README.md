@@ -875,7 +875,7 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
       - **R2d (Train-908 ≥80%-empty `bibtex_type` level gate: `book`/`incollection`/`misc` → `biodiversity_level=[]`):** `100.0%` bootstrap win rate on DS (`+0.0060`, `level 0.400 -> 0.430`), neutral-to-positive on Qwen (`+0.0005`).
       - **DS-biknn + `ectl` + `A2b` + `hab_v3d_ptuned` + `R2d`:** **`C1 0.6503 (+0.0401, 95% CI [+0.0178, +0.0658], 100.0% boot win!) | C1+C2b 0.4938 | Micro 0.5112`** (`habitat 0.8321`, `level 0.4298`, `eco_cat 0.6939`, `eco_term 0.6018`, `sp_group 0.6941` — ties Minh-DS `0.6508` C1 and beats her on Micro `0.5112` vs `0.5032` with 1 call, 16k budget, CPU-only parser).
       - **Qwen-Best + `--level-systematics` (`_lvlsys`, 4 Dec — ADOPTED for Qwen, REJECTED for DS):** cuts empty-gold level FPs `22 -> 12`, lifts `Zusammensetzung` `0.409 -> 0.588` (+17.9!), overall `level 0.391 -> 0.424` (P `0.490`), `eco_cat 0.733`, `services 0.556/0.444`, raw `C1+C2b 0.4946 -> 0.5116`. With zero-API post-stack (`+A2b +hab_v3d_pt +R2d`): **`C1 0.6268 | C1+C2b 0.5183 | level 0.435`**. (DS `--level-systematics`: `C1 0.5854`, over-suppressed `Artenvielfalt` → rejected.)
-      - **Own 2-Provider Breakthrough (`DS-Best+R2d` + `HU_lvlsys+post` services + `biodiversity_level` union, 100% own pipeline):** **`C1 0.6599 (+0.0096, 95.5% boot win) | C1+C2b 0.5544 | Micro 0.5274`** (`biodiversity_level 0.478`!) — **beats Minh-DS (`0.6508 / 0.5389 / 0.5032`) on ALL THREE headline metrics** using 1 call/paper per model, 16k budget, and CPU-only AutoParser! Full report: `outputs/offline_error_fixes/offline_error_fixes.md`.
+      - *Offline reference note (not primary target — requires 2 LLM calls/paper):* combining our own two providers (`DS-Best+R2d` + `HU_lvlsys+post` services + `biodiversity_level` union) reaches `C1 0.6599 / C1+C2b 0.5544 / Micro 0.5274`. **Design decision (4 Dec):** keep 2-provider hybrids as an offline note only and continue optimizing the **1-call single-provider pipeline** (`DS-Best 0.6503` / `Qwen 0.6268`). Active OFAT: `--level-systematics-v2` (`_lvlsys2`, co-occurrence-preserving `R13b`, running on DS & Qwen). Full report: `outputs/offline_error_fixes/offline_error_fixes.md`.
 4i. **Fine-tuning on the 908 (external review suggestion) — TESTED 30 Nov, negative result: keep it closed.**
     QLoRA Qwen2.5-7B on all 908 train papers reaches only **C1 0.2914** after fixing three bugs (target
     truncation, seq budget, missing chat template at inference): below Llama-8B prompted (0.3671) and far
@@ -1021,10 +1021,9 @@ to C1 0.6503 / C1+C2b 0.4938 / Micro 0.5112** (**+4.01 C1, 95% CI `[+0.0178, +0.
 bootstrap win!** — ties Minh-DS `0.6508` C1 while beating her on `habitat` 0.8321, `species_group`
 0.6941, `scientific_name` 0.3548, and Micro-F1 `0.5112` vs `0.5032`, with 1 call/paper, 16k budget,
 CPU-only parser) and **Qwen-Best to C1 0.6237 / C1+C2b 0.4987 / Micro 0.4904** (89.7% win).
-Combining our own two providers (**DS-Best+R2d** + **Qwen `lvlsys+post`** calibrated services +
-high-precision `biodiversity_level` union, 100% own CPU-AutoParser 16k pipelines, 4 Dec) reaches
-**C1 0.6599 / C1+C2b 0.5544 / Micro 0.5274** (`level 0.478`, `services 0.556/0.444`, **95.5%
-bootstrap win over DS-Best** — **beats Minh-DS `0.6508 / 0.5389 / 0.5032` on ALL THREE metrics**!).
+*(Offline note only — not our primary 1-call target, since it doubles LLM calls: combining DS-Best+R2d +
+Qwen `lvlsys+post` services + `biodiversity_level` union reaches `C1 0.6599 / C1+C2b 0.5544 / Micro 0.5274`.
+Active development stays strictly on the **1-call single-provider pipeline**, next OFAT: `--level-systematics-v2`.)*
 Previous stacked value: **C1 0.6085 / C1+C2b 0.5030 / Micro 0.4653** — this BEATS Minh's architecture run on Qwen (0.5967 / 0.4553 / 0.4372; her run
 healthy 100/100) on all three metrics and wins 7 of 9 fields (service category +0.149, eco-type
 category +0.068, scientific names +0.052; she keeps habitat −0.062). Robustness finding, with

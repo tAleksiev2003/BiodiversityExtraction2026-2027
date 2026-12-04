@@ -1204,6 +1204,7 @@ def build_v4_user_prompt(
     index_enums: bool = False,
     taxa_group_rules: bool = False,
     level_systematics: bool = False,
+    level_systematics_v2: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1384,7 +1385,24 @@ def build_v4_user_prompt(
 
     r13 = ""
     target_meta = f"Title: {title}"
-    if level_systematics:
+    if level_systematics_v2:
+        btype = str(rec.get("bibtex_type") or "unknown").strip()
+        target_meta = f"Title: {title} (bibtex_type: {btype})"
+        r13 = (
+            "R13 Biodiversity_level systematics: label biodiversity_level ONLY when THIS document "
+            "examines or analyzes concrete biodiversity patterns or metrics (species richness/lists, "
+            "abundance, biomass, diversity indices, community shifts, habitat state, genetic/structural "
+            "variation) — leave [] for chronicles, field guides, brochures, species profiles, or general "
+            "books/overviews without biodiversity analysis (book/misc/incollection rarely carry levels). "
+            "Artenvielfalt (species richness, Artenzahl, diversity indices, species lists/gains/losses) "
+            "and Zusammensetzung der Artengemeinschaft (community composition, abundance/biomass comparisons "
+            "across sites/treatments/time, dissimilarity) frequently CO-OCCUR — label BOTH whenever both "
+            "species richness/counts and community/abundance shifts are examined. Include Habitatdiversität "
+            "when the study examines the state, decline, heterogeneity, mosaic, or conservation of "
+            "habitats/biotopes (e.g. wetlands, floodplains, field margins, landscapes), even without a "
+            "numeric diversity index.\n"
+        )
+    elif level_systematics:
         btype = str(rec.get("bibtex_type") or "unknown").strip()
         target_meta = f"Title: {title} (bibtex_type: {btype})"
         r13 = (
@@ -1515,6 +1533,7 @@ def main() -> None:
     parser.add_argument("--taxa-group-rules", action="store_true", help="Add R12 species_group disambiguation for Andere and Andere Pflanzen in v4 prompt")
     parser.add_argument("--taxon-group-map", action="store_true", help="Post-process taxa.species_group via 100%%-pure train taxon->group map (>=2 train papers)")
     parser.add_argument("--level-systematics", action="store_true", help="Expose target bibtex_type + R13 train-derived biodiversity_level systematics in v4 prompt")
+    parser.add_argument("--level-systematics-v2", action="store_true", help="Calibrated R13b: target bibtex_type + co-occurrence-preserving biodiversity_level systematics")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1631,6 +1650,7 @@ def main() -> None:
         "_tgrp" if args.taxa_group_rules else "",
         "_tgm" if args.taxon_group_map else "",
         "_lvlsys" if args.level_systematics else "",
+        "_lvlsys2" if args.level_systematics_v2 else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1715,6 +1735,7 @@ def main() -> None:
                     index_enums=args.index_enums,
                     taxa_group_rules=args.taxa_group_rules,
                     level_systematics=args.level_systematics,
+                    level_systematics_v2=args.level_systematics_v2,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -1856,6 +1877,7 @@ def main() -> None:
                 "taxa_group_rules": args.taxa_group_rules,
                 "taxon_group_map": args.taxon_group_map,
                 "level_systematics": args.level_systematics,
+                "level_systematics_v2": args.level_systematics_v2,
             },
         )
 
