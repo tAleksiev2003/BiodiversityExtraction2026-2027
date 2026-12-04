@@ -708,6 +708,60 @@ class FieldShotRetriever:
         return examples
 
 
+class EcoTermMenuPredictor:
+    """
+    Train-only char_wb (3-5) TF-IDF + OneVsRest balanced LogisticRegression model
+    that produces a per-document Top-K shortlist of likely `(category, term)`
+    ecosystem_type candidates (84.9% Top-8 recall on Dev-100; zero Dev fitting).
+    Used by `--eco-term-menu` to focus LLM attention without blocking rare terms.
+    """
+
+    def __init__(self, train_records: dict[str, dict[str, Any]], train_text_dir: Path):
+        from collections import Counter, defaultdict
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.multiclass import OneVsRestClassifier
+        from sklearn.preprocessing import MultiLabelBinarizer
+
+        train_ids = sorted(train_records.keys())
+        docs = [_load_corpus_text(zid, train_records[zid], train_text_dir) for zid in train_ids]
+        term_cats: dict[str, Counter[str]] = defaultdict(Counter)
+        y_lists: list[list[str]] = []
+        for zid in train_ids:
+            terms = []
+            for e in train_records[zid].get("ecosystem_type") or []:
+                if isinstance(e, dict) and e.get("term"):
+                    t = str(e["term"]).strip()
+                    terms.append(t)
+                    if e.get("category"):
+                        term_cats[t][str(e["category"]).strip()] += 1
+            y_lists.append(terms)
+
+        self.term_to_cat = {t: cnt.most_common(1)[0][0] for t, cnt in term_cats.items()}
+        self.mlb = MultiLabelBinarizer()
+        y_mat = self.mlb.fit_transform(y_lists)
+        self.classes = list(self.mlb.classes_)
+        self.vectorizer = TfidfVectorizer(
+            analyzer="char_wb", ngram_range=(3, 5), max_features=20000, sublinear_tf=True
+        )
+        x_mat = self.vectorizer.fit_transform(docs)
+        self.clf = OneVsRestClassifier(
+            LogisticRegression(C=2.0, class_weight="balanced", max_iter=1000, random_state=SEED)
+        )
+        self.clf.fit(x_mat, y_mat)
+
+    def predict_top_k(self, query_text: str, k: int = 8) -> list[tuple[str, str, float]]:
+        """Returns up to k `(category, term, prob)` tuples ranked by descending probability."""
+        x_q = self.vectorizer.transform([query_text[:16000]])
+        probs = self.clf.predict_proba(x_q)[0]
+        top_idx = np.argsort(-probs)[:k]
+        out: list[tuple[str, str, float]] = []
+        for idx in top_idx:
+            term = self.classes[int(idx)]
+            cat = self.term_to_cat.get(term, "")
+            out.append((cat, term, float(probs[int(idx)])))
+        return out
+
+
 def apply_clean_taxa(raw_pred: dict[str, Any], norm: dict[str, Any]) -> None:
     """
     Removes fabricated '-' / species_group fallbacks when the LLM left fields null/empty,
@@ -1205,6 +1259,8 @@ def build_v4_user_prompt(
     taxa_group_rules: bool = False,
     level_systematics: bool = False,
     level_systematics_v2: bool = False,
+    eco_type_systematics: bool = False,
+    eco_term_candidates: list[tuple[str, str, float]] | None = None,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1418,12 +1474,37 @@ def build_v4_user_prompt(
             "floodplains, field margins, landscapes), even without a numeric diversity index.\n"
         )
 
+    r14 = ""
+    if eco_type_systematics:
+        btype = str(rec.get("bibtex_type") or "unknown").strip()
+        target_meta = f"Title: {title} (bibtex_type: {btype})"
+        r14 = (
+            "R14 Ecosystem_type systematics: label ecosystem_type ONLY when THIS document examines "
+            "a specific, concrete biotope/ecosystem type — leave [] for broad overview reports, reviews, "
+            "books, brochures, or pure soil studies without a specific biotope focus (pure soil studies "
+            "are ~97% empty; generic grazing/grassland or shelf-sea overview papers without a concrete "
+            "biotope study stay empty). When inland waters or floodplains (rivers, streams, Auen, "
+            "riparian zones) are studied, check category II (Fließende Gewässer / Stehende Gewässer — "
+            "~85% of inland-water studies carry an ecosystem_type).\n"
+        )
+
+    eco_menu_block = ""
+    if eco_term_candidates:
+        cand_lines = "\n".join(
+            f"   * {cat} / {term} (prior p={prob:.2f})" for cat, term, prob in eco_term_candidates
+        )
+        eco_menu_block = (
+            "   Top-8 likely ecosystem_type candidates from corpus classifier "
+            "(verify strictly against the text; [] or any other allowed term above remains valid):\n"
+            f"{cand_lines}\n"
+        )
+
     return (
         f"## Task\nRead the text below ({target_meta}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
         f"## Fields\n"
         f"{hab_line}"
-        f"2. ecosystem_type (choose 0..n pairs of category and term; term must belong to its category):\n{eco_block_str}\n"
+        f"2. ecosystem_type (choose 0..n pairs of category and term; term must belong to its category):\n{eco_block_str}\n{eco_menu_block}"
         f"3. biodiversity_level (choose 0..n): {lvl_vals}\n"
         f"4. taxa (0..n entries): species_group (choose 1): {grp_vals}; plus scientific_name and german_name (rule R7).\n"
         f"5. ecosystem_service (choose 0..n pairs; term is optional):\n"
@@ -1442,6 +1523,7 @@ def build_v4_user_prompt(
         f"{r11}"
         f"{r12}"
         f"{r13}"
+        f"{r14}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1534,6 +1616,8 @@ def main() -> None:
     parser.add_argument("--taxon-group-map", action="store_true", help="Post-process taxa.species_group via 100%%-pure train taxon->group map (>=2 train papers)")
     parser.add_argument("--level-systematics", action="store_true", help="Expose target bibtex_type + R13 train-derived biodiversity_level systematics in v4 prompt")
     parser.add_argument("--level-systematics-v2", action="store_true", help="Calibrated R13b: target bibtex_type + co-occurrence-preserving biodiversity_level systematics")
+    parser.add_argument("--eco-type-systematics", action="store_true", help="Expose target bibtex_type + R14 train-derived ecosystem_type systematics in v4 prompt")
+    parser.add_argument("--eco-term-menu", action="store_true", help="Inject Train-908 TF-IDF Top-8 likely ecosystem_type term candidates into v4 prompt")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1562,6 +1646,7 @@ def main() -> None:
     german_vocab = build_german_vocab(train_records)
     german_glossary = build_german_glossary(train_records) if args.german_glossary else None
     taxon_group_maps = build_taxon_group_maps(train_records) if args.taxon_group_map else None
+    eco_term_predictor = EcoTermMenuPredictor(train_records, train_text_dir) if args.eco_term_menu else None
     field_retriever = FieldShotRetriever(train_records, train_text_dir) if args.field_retrieval else None
     retriever = TrainKNNRetriever(
         train_records,
@@ -1651,6 +1736,8 @@ def main() -> None:
         "_tgm" if args.taxon_group_map else "",
         "_lvlsys" if args.level_systematics else "",
         "_lvlsys2" if args.level_systematics_v2 else "",
+        "_ecosys" if args.eco_type_systematics else "",
+        "_ecomenu" if args.eco_term_menu else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1713,6 +1800,9 @@ def main() -> None:
                 shots = field_retriever.retrieve(combined_clean_text, shot_field, k=1)
                 if shots:
                     field_shots[shot_field] = shots
+        eco_term_candidates = (
+            eco_term_predictor.predict_top_k(combined_clean_text, k=8) if eco_term_predictor is not None else None
+        )
         if isinstance(client, DryRunMockClient):
             client.mock_context = rec
 
@@ -1736,6 +1826,8 @@ def main() -> None:
                     taxa_group_rules=args.taxa_group_rules,
                     level_systematics=args.level_systematics,
                     level_systematics_v2=args.level_systematics_v2,
+                    eco_type_systematics=args.eco_type_systematics,
+                    eco_term_candidates=eco_term_candidates,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -1878,6 +1970,8 @@ def main() -> None:
                 "taxon_group_map": args.taxon_group_map,
                 "level_systematics": args.level_systematics,
                 "level_systematics_v2": args.level_systematics_v2,
+                "eco_type_systematics": args.eco_type_systematics,
+                "eco_term_menu": args.eco_term_menu,
             },
         )
 

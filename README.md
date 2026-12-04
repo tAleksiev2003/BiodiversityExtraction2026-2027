@@ -856,14 +856,12 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
     needs the calibrated decision layer (milestone-2). Script: `scripts/supervised_baseline.py`.
 4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
     version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
-4j. **eco_type improvement stack (PARTIALLY TESTED 1–2 Dec):**
-    (1) **Term candidate-menu prompting** — classifier per-paper term probabilities (46-term list) as
-    a per-paper candidate menu in the v4 prompt; needs `supervised_baseline.py` to save probabilities;
+4j. **eco_type improvement stack (ACTIVE 4 Dec):**
+    (1) **Term candidate-menu prompting (`--eco-term-menu` / `_ecomenu`, QUEUED 4 Dec on DS & Qwen)** — Train-908 `char_wb` (3–5) TF-IDF + OneVsRest LogReg predicts Top-8 likely `(category, term)` candidates per paper (**84.9% Top-8 recall** on Dev-100, zero Dev fitting) as a non-restrictive priority shortlist in the v4 prompt;
     (2) **Index decoding (`--index-enums`, Phase B)** — **TESTED on BOTH providers (2 Dec): NOT ADOPTED for C1.** Qwen: `C1 0.6163 -> 0.6053` (`eco_term 0.584 -> 0.561`, `eco_cat 0.718 -> 0.679`). DeepSeek: `C1 0.6102 -> 0.6036` (−0.0066), though `C1+C2b` rose `+0.0122` (`0.4837`) and `Micro` rose `+0.0111` (`0.5012`) via eco/taxa-names/services;
-    (3) **ectl extensions** — post-hoc term->category correction using the verified train mapping + aquatic inverse rule;
+    (3) **`--eco-type-systematics` (`_ecosys`, `R14`, QUEUED 4 Dec on DS & Qwen) + `ectl` audit (DONE 4 Dec)** — Train-908 audit showed 0 `term->cat` mismatches and only 1 aquatic-only Cat-III entry on DS-Best (no post-rule gain left), so the focus moves to `R14` prompt systematics (concrete biotope requirement, pure-soil/overview abstention, inland-water/Auen category II check);
     (4) window-detector (agent V2) as a second candidate source for the menu (milestone-2 fusion).
-    Target: eco_term 0.569 -> 0.62-0.68 = +1-2 C1 points over stack1. Baselines: our stack1 category 0.727
-    (beats Minh 0.719 — won via ectl), term 0.569 vs her 0.620.
+    Target: eco_term 0.602 -> 0.64+ on our 1-call single-provider pipeline.
 4k. **Error-driven 4-approach wave (2–3 Dec, `scripts/offline_error_fixes_experiment.py` + `llm_rag_sections.py`, ALL 4 COMPLETE on both providers):**
     Derived from a strata/error audit showing Marker-routed papers (`N=35`, C1 `0.6174` Qwen / `0.6141` DS) match Normal GROBID (`N=65`, `0.6156` / `0.6085`), while `non-article` docs (`N=49`, `0.4675–0.4994`) trail `article` (`N=51`, `0.6941–0.7177`) by 20–25 C1 points and `taxa.species_group` FNs cluster on `Andere` / `Andere Pflanzen`:
     - **A1 (`--doctype-knn`, DONE on both providers — REJECTED on C1):** Qwen `0.6163 -> 0.5933` (−0.0230); DS `0.6102 -> 0.6063` (−0.0039, though `level` jumped `0.400 -> 0.4375` and `Micro` hit `0.5028`). Topical similarity outweighs regime stratification at `k=3`.
