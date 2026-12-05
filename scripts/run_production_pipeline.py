@@ -7,9 +7,12 @@ EXECUTIVE SUMMARY: Production Test-500 & CodaBench Packaging CLI
     Provides one clean, validated production entrypoint for generating and verifying
     CodaBench-ready submissions (`predictions.jsonl` + `submission.zip`) in three
     explicit modes:
-      1. `shared_task` (0.6590 C1 on Dev-100):
+      1. `shared_task` (default: 0.6546 C1 Dev-100 / 0.6494+ Holdout-50, 0% leakage):
          1-call DeepSeek 4.1 (`AutoParser + clean-taxa + v4 + biknn + lvlsys2`) +
-         strictly Train-908 post-processing (`ectl + A2b + R2d` + optional `hab_v3d_pt`).
+         strictly Train-908 post-processing (`ectl + A2b` + optional `hab_v3d_pt`).
+         Pass `--with-r2d` to opt into `--sparse-level-doctype-gate` (`R2d`, 0.6590
+         Dev-100, but −0.0069 on Holdout-50 after `lvlsys2` because `lvlsys2` already
+         uses `bibtex_type` softly in-prompt).
       2. `real_world` (domain-neutral, zero DB-specific quirks):
          1-call DeepSeek 4.1 (`AutoParser + clean-taxa + v4 + biknn + lvlsys2`)
          without DB-specific overrides (`ectl`, `A2b`, `R2d`).
@@ -152,7 +155,9 @@ def build_production_command(args: argparse.Namespace) -> list[str]:
         "--level-systematics-v2",
     ]
     if args.mode == "shared_task":
-        cmd.extend(["--eco-type-land-rule", "--taxon-group-map", "--sparse-level-doctype-gate"])
+        cmd.extend(["--eco-type-land-rule", "--taxon-group-map"])
+        if args.with_r2d:
+            cmd.append("--sparse-level-doctype-gate")
         hab_path = REPO_ROOT / args.habitat_detector_preds
         if args.habitat_detector_preds and hab_path.exists():
             cmd.extend(["--habitat-detector-preds", str(hab_path)])
@@ -170,6 +175,11 @@ def main() -> None:
     parser.add_argument("--validate-zip", default=None, help="Validate an existing submission ZIP or predictions.jsonl")
     parser.add_argument("--expected-ids", default="data/gold/dev_100_ids.txt")
     parser.add_argument("--mode", choices=["shared_task", "real_world"], default="shared_task")
+    parser.add_argument(
+        "--with-r2d",
+        action="store_true",
+        help="Opt into --sparse-level-doctype-gate (R2d) in shared_task mode (0.6590 Dev-100; off by default after Holdout-50 showed -0.0069 after lvlsys2)",
+    )
     parser.add_argument("--provider", default="saia")
     parser.add_argument("--model", default="deepseek-v4.1-flash-1017")
     parser.add_argument("--rpm", type=int, default=20)
