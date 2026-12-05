@@ -43,7 +43,7 @@ pip install -r requirements.txt
 
 ## Shared TU Nextcloud Weights Layout
 
-**Nextcloud Share Link:** `<ADD_TU_NEXTCLOUD_LINK_HERE>`
+**Nextcloud Share Link:** https://tubcloud.tu-berlin.de/s/ZrAWnLabEnJJ53w *(password shared in team chat)*
 
 Two packages are provided so teammates do not have to download unused models:
 
