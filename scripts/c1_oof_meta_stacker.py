@@ -61,25 +61,27 @@ HABITAT_LABELS = [
     "Wald",
 ]
 
-# Known encoder directories to auto-discover per field (order: base, small, gbert)
+# Known encoder directories to auto-discover per field (order: base, small, route-diverse)
 ENCODER_CANDIDATES: dict[str, list[tuple[str, Path]]] = {
     "habitat": [
         ("e5_base", REPO_ROOT / "outputs/habitat_detectors/hab_v3d_e5_base_wu_5ep"),
+        ("e5_small", REPO_ROOT / "outputs/c1_encoders/c1_habitat_e5_small_grobid_5ep"),
+        ("e5_base_fp", REPO_ROOT / "outputs/c1_encoders/c1_habitat_e5_base_firstpages_5ep"),
     ],
     "biodiversity_level": [
         ("e5_base", REPO_ROOT / "outputs/c1_encoders/c1_biodiversity_level_e5_base_firstpages_5ep"),
         ("e5_small", REPO_ROOT / "outputs/c1_encoders/c1_biodiversity_level_e5_small_firstpages_5ep"),
-        ("gbert_base", REPO_ROOT / "outputs/c1_encoders/c1_biodiversity_level_gbert_base_firstpages_5ep"),
+        ("e5_base_gr", REPO_ROOT / "outputs/c1_encoders/c1_biodiversity_level_e5_base_grobid_5ep"),
     ],
     "ecosystem_type": [
         ("e5_base", REPO_ROOT / "outputs/c1_encoders/c1_ecosystem_type_e5_base_grobid_5ep"),
         ("e5_small", REPO_ROOT / "outputs/c1_encoders/c1_ecosystem_type_e5_small_grobid_5ep"),
-        ("gbert_base", REPO_ROOT / "outputs/c1_encoders/c1_ecosystem_type_gbert_base_grobid_5ep"),
+        ("e5_base_fp", REPO_ROOT / "outputs/c1_encoders/c1_ecosystem_type_e5_base_firstpages_5ep"),
     ],
     "species_group": [
         ("e5_base", REPO_ROOT / "outputs/c1_encoders/c1_species_group_e5_base_grobid_5ep"),
         ("e5_small", REPO_ROOT / "outputs/c1_encoders/c1_species_group_e5_small_grobid_5ep"),
-        ("gbert_base", REPO_ROOT / "outputs/c1_encoders/c1_species_group_gbert_base_grobid_5ep"),
+        ("e5_base_fp", REPO_ROOT / "outputs/c1_encoders/c1_species_group_e5_base_firstpages_5ep"),
     ],
 }
 

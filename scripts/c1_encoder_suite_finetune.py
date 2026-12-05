@@ -176,7 +176,9 @@ def extract_field_labels(
     term_cats: dict[str, Counter[str]] = defaultdict(Counter)
 
     for rec in train_gold.values():
-        if field == "species_group":
+        if field == "habitat":
+            vals = {str(v).strip() for v in (rec.get("habitat") or []) if str(v).strip()}
+        elif field == "species_group":
             vals = {str(t.get("species_group")).strip() for t in (rec.get("taxa") or []) if isinstance(t, dict) and t.get("species_group")}
         elif field == "biodiversity_level":
             vals = {str(v).strip() for v in (rec.get("biodiversity_level") or []) if str(v).strip()}
@@ -205,6 +207,8 @@ def extract_field_labels(
 
 def record_label_set(rec: dict[str, Any], field: str) -> set[str]:
     """Extracts the ground-truth label set for a single record in internal head notation."""
+    if field == "habitat":
+        return {str(v).strip() for v in (rec.get("habitat") or []) if str(v).strip()}
     if field == "species_group":
         return {str(t.get("species_group")).strip() for t in (rec.get("taxa") or []) if isinstance(t, dict) and t.get("species_group")}
     if field == "biodiversity_level":
@@ -435,7 +439,9 @@ def decode_predictions(
     for i, zid in enumerate(ids):
         active = [labels[j] for j in range(len(labels)) if scores[i, j] >= thresholds[j]]
         rec: dict[str, Any] = {"zotitem_ptr_id": zid}
-        if field == "species_group":
+        if field == "habitat":
+            rec["habitat"] = active
+        elif field == "species_group":
             rec["taxa"] = [
                 {"species_group": sg, "scientific_name": None, "german_name": None, "collective_term": False}
                 for sg in active
@@ -461,7 +467,7 @@ def decode_predictions(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fine-tune window-level e5-base detector for one C1 field.")
-    parser.add_argument("--field", choices=["species_group", "ecosystem_type", "biodiversity_level"], required=True)
+    parser.add_argument("--field", choices=["habitat", "species_group", "ecosystem_type", "biodiversity_level"], required=True)
     parser.add_argument("--route", choices=["firstpages", "grobid"], default="grobid")
     parser.add_argument("--max-chars", type=int, default=12000)
     parser.add_argument("--min-support", type=int, default=5)
