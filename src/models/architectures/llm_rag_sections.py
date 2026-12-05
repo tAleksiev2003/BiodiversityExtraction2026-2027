@@ -652,6 +652,26 @@ def apply_eco_type_land_rule(norm: dict[str, Any]) -> int:
     return len(entries) - len(kept)
 
 
+def build_sparse_level_doctypes(
+    train_records: dict[str, dict[str, Any]],
+    min_count: int = 10,
+    min_empty_rate: float = 0.80,
+) -> set[str]:
+    """Selects bibtex_types whose biodiversity_level is >=min_empty_rate empty on Train-908."""
+    from collections import defaultdict
+
+    by_bt: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for rec in train_records.values():
+        bt = str(rec.get("bibtex_type") or "unknown").strip().lower()
+        by_bt[bt].append(rec)
+    return {
+        bt
+        for bt, recs in by_bt.items()
+        if len(recs) >= min_count
+        and (sum(1 for r in recs if not r.get("biodiversity_level")) / len(recs)) >= min_empty_rate
+    }
+
+
 class FieldShotRetriever:
     """
     Per-field few-shot retrieval over ONLY the train papers that carry a given
@@ -1618,6 +1638,8 @@ def main() -> None:
     parser.add_argument("--level-systematics-v2", action="store_true", help="Calibrated R13b: target bibtex_type + co-occurrence-preserving biodiversity_level systematics")
     parser.add_argument("--eco-type-systematics", action="store_true", help="Expose target bibtex_type + R14 train-derived ecosystem_type systematics in v4 prompt")
     parser.add_argument("--eco-term-menu", action="store_true", help="Inject Train-908 TF-IDF Top-8 likely ecosystem_type term candidates into v4 prompt")
+    parser.add_argument("--sparse-level-doctype-gate", action="store_true", help="Drop biodiversity_level on Train-908 >=80%%-empty bibtex_types (book/incollection/misc; R2d)")
+    parser.add_argument("--habitat-detector-preds", default=None, help="Optional JSONL path of a trained habitat detector (e.g. hab_v3d_ptuned) to union into habitat")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1646,6 +1668,8 @@ def main() -> None:
     german_vocab = build_german_vocab(train_records)
     german_glossary = build_german_glossary(train_records) if args.german_glossary else None
     taxon_group_maps = build_taxon_group_maps(train_records) if args.taxon_group_map else None
+    sparse_level_doctypes = build_sparse_level_doctypes(train_records) if args.sparse_level_doctype_gate else set()
+    hab_detector_preds = load_jsonl_by_id(Path(args.habitat_detector_preds)) if args.habitat_detector_preds else None
     eco_term_predictor = EcoTermMenuPredictor(train_records, train_text_dir) if args.eco_term_menu else None
     field_retriever = FieldShotRetriever(train_records, train_text_dir) if args.field_retrieval else None
     retriever = TrainKNNRetriever(
@@ -1738,6 +1762,8 @@ def main() -> None:
         "_lvlsys2" if args.level_systematics_v2 else "",
         "_ecosys" if args.eco_type_systematics else "",
         "_ecomenu" if args.eco_term_menu else "",
+        "_r2d" if args.sparse_level_doctype_gate else "",
+        "_habdet" if args.habitat_detector_preds else "",
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
@@ -1916,6 +1942,24 @@ def main() -> None:
             if fixed_grp:
                 print(f"    taxon-group-map: fixed {fixed_grp} species_group entries", flush=True)
 
+        # Train-908 >=80%-empty bibtex_type gate for biodiversity_level (R2d: book/incollection/misc).
+        if args.sparse_level_doctype_gate and norm.get("biodiversity_level"):
+            bt = str(rec.get("bibtex_type") or "").strip().lower()
+            if bt in sparse_level_doctypes:
+                print(f"    sparse-level-doctype-gate: dropped level entries (bibtex_type={bt})", flush=True)
+                norm["biodiversity_level"] = []
+
+        # Optional zero-API habitat detector union (runs AFTER eco-type-land-rule).
+        if hab_detector_preds is not None:
+            det_habs = (hab_detector_preds.get(zot_id) or {}).get("habitat") or []
+            added_h = 0
+            for h in det_habs:
+                if h not in norm["habitat"]:
+                    norm["habitat"].append(h)
+                    added_h += 1
+            if added_h:
+                print(f"    habitat-detector-union: added {added_h} habitat labels", flush=True)
+
         # Document-type scaling: report/policy/brochure/book papers carry
         # ecosystem_service labels extremely rarely in the database.
         if args.doc_type_scale:
@@ -1972,6 +2016,8 @@ def main() -> None:
                 "level_systematics_v2": args.level_systematics_v2,
                 "eco_type_systematics": args.eco_type_systematics,
                 "eco_term_menu": args.eco_term_menu,
+                "sparse_level_doctype_gate": args.sparse_level_doctype_gate,
+                "habitat_detector_preds": args.habitat_detector_preds,
             },
         )
 
