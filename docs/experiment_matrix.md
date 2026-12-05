@@ -132,127 +132,134 @@ run with all 9 per-field F1 scores. Table 2 lists every run across all architect
 
 | # | Model | Category | C1 | C1+C2b | Micro | Runtime | Seed | Run dir (`outputs/`) |
 |---:|---|---|---:|---:|---:|---:|---|---|
-| 1 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6590** | 0.5065 | 0.5182 | 0s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2_ectl_tgm_habv3dpt_r2d` |
-| 2 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6549** | 0.5147 | 0.5378 | 0s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ecomenu_ectl_tgm_habv3dpt_r2d` |
-| 3 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6503** | 0.4938 | 0.5112 | 94s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt_r2d` |
-| 4 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6455** | 0.5454 | 0.5023 | 0s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_lvlsys2_post_ecoe5` |
-| 5 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6444** | 0.4904 | 0.5084 | 80s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt` |
-| 6 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6237** | 0.4987 | 0.4904 | 94s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt_r2d` |
-| 7 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6232** | 0.4984 | 0.4895 | 80s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt` |
-| 8 | c1_zero_llm_e5_base_suite_ectl_r2d | Other | **0.6204** | 0.3447 | 0.4152 | 0s | 42 | `architectures/c1_zero_llm_e5_base_suite_ectl_r2d` |
-| 9 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6192** | 0.4844 | 0.4984 | 2212s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2` |
-| 10 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6163** | 0.4946 | 0.4791 | 5127s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball` |
-| 11 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6147** | 0.5116 | 0.4691 | 6482s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys` |
-| 12 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6136** | 0.4918 | 0.5162 | 2329s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ecomenu` |
-| 13 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6102** | 0.4715 | 0.4901 | 973s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn` |
-| 14 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6098** | 0.4696 | 0.4758 | 2169s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl` |
-| 15 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6085** | 0.5030 | 0.4653 | 5331s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs` |
-| 16 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6068** | 0.5088 | 0.4848 | 4525s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys2_ecomenu` |
-| 17 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6065** | 0.4704 | 0.4828 | 1360s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_v4_biknn` |
-| 18 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6063** | 0.4828 | 0.5028 | 2166s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_dtknn` |
-| 19 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6058** | 0.5234 | 0.4763 | 4810s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys2` |
-| 20 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6056** | 0.4516 | 0.4618 | 4424s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgrp` |
-| 21 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6053** | 0.4866 | 0.4710 | 5300s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_idx` |
-| 22 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6036** | 0.4837 | 0.5012 | 2401s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_idx` |
-| 23 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6017** | 0.4565 | 0.4673 | 5295s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_habpl` |
-| 24 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6002** | 0.4816 | 0.4914 | 1979s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ecosys` |
-| 25 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5987** | 0.4621 | 0.4733 | 1143s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_ctaxa_v4_biknn` |
-| 26 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5985** | 0.4362 | 0.3784 | 5916s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker` |
-| 27 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5978** | 0.4577 | 0.4758 | 2499s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_haball` |
-| 28 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5972** | 0.4717 | 0.4895 | 2365s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2_ecomenu` |
-| 29 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5964** | 0.4640 | 0.4647 | 9729s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_dtsc` |
-| 30 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5959** | 0.4530 | 0.4516 | 2427s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_ev_ctaxa` |
-| 31 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5957** | 0.4544 | 0.4390 | 2911s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid` |
-| 32 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5953** | 0.4271 | 0.3924 | 3798s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker_role_ev_ctaxa` |
-| 33 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5945** | 0.4503 | 0.4609 | 38082s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_docling_full_ctaxa_v4` |
-| 34 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5942** | 0.4723 | 0.4945 | 2165s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_pgn` |
-| 35 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5939** | 0.4308 | 0.4390 | 5432s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_ectl` |
-| 36 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5933** | 0.4810 | 0.4692 | 4491s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_dtknn` |
-| 37 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5932** | 0.4655 | 0.4950 | 2473s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_habpl` |
-| 38 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5921** | 0.5005 | 0.4599 | 4460s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_ecosys` |
-| 39 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5917** | 0.4717 | 0.5014 | 1829s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_rawft` |
-| 40 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5908** | 0.4703 | 0.4902 | 1237s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlf` |
-| 41 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5896** | 0.4618 | 0.4756 | 2288s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_tgrp` |
-| 42 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5894** | 0.4233 | 0.4426 | 5278s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_minhjson_ctaxa_v4` |
-| 43 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5883** | 0.4400 | 0.4426 | 5553s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa` |
-| 44 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5883** | 0.4626 | 0.4804 | 928s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_minhjson_ctaxa_v4` |
-| 45 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5881** | 0.4543 | 0.4670 | 1465s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_b64k` |
-| 46 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5874** | 0.4696 | 0.4761 | 1495s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_svcg` |
-| 47 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5861** | 0.4489 | 0.4551 | 3120s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_s5` |
-| 48 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5856** | 0.4404 | 0.4671 | 2906s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_s5_plq` |
-| 49 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5854** | 0.4726 | 0.4959 | 2399s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys` |
-| 50 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5847** | 0.4784 | 0.4994 | 948s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4` |
-| 51 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5846** | 0.4496 | 0.4568 | 4945s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_ecomenu` |
-| 52 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5841** | 0.4453 | 0.4402 | 3076s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_lvl` |
-| 53 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5837** | 0.4197 | 0.4015 | 4458s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_marker` |
-| 54 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5815** | 0.4131 | 0.3736 | 3590s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_role` |
-| 55 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5798** | 0.4273 | 0.4286 | 4337s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017` |
-| 56 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5770** | 0.4441 | 0.4385 | 6762s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_lvl` |
-| 57 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5767** | 0.4339 | 0.3967 | 4105s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker_ev_ctaxa` |
-| 58 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5766** | 0.4167 | 0.3937 | 5240s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_ecomap` |
-| 59 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5759** | 0.4497 | 0.4632 | 1135s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_ctaxa_v4` |
-| 60 | c1_enc_verifier_saia_meta-llama-3.1-8b-instruct_m15 | Other | **0.5746** | 0.3192 | 0.3752 | 310s | 42 | `architectures/c1_enc_verifier_saia_meta-llama-3.1-8b-instruct_m15` |
-| 61 | c1_enc_verifier_hu_hu-reasoning_m15 | Other | **0.5738** | 0.3188 | 0.3499 | 2688s | 42 | `architectures/c1_enc_verifier_hu_hu-reasoning_m15` |
-| 62 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5727** | 0.4872 | 0.4630 | 6370s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svs` |
-| 63 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5716** | 0.4682 | 0.4754 | 2251s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_svs` |
-| 64 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5715** | 0.4222 | 0.4292 | 5846s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_dtsc` |
-| 65 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5715** | 0.4265 | 0.4278 | 4838s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg` |
-| 66 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5713** | 0.4157 | 0.4269 | 4451s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ev_ctaxa_v4_biknn` |
-| 67 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5713** | 0.4622 | 0.4793 | 1497s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_v4_biknn` |
-| 68 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5706** | 0.4353 | 0.4293 | 5825s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_grobid` |
-| 69 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5703** | 0.4139 | 0.3955 | 1962s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_focus_ev_ctaxa` |
-| 70 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5700** | 0.4122 | 0.4279 | 8392s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4` |
-| 71 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5689** | 0.4047 | 0.4083 | 4650s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa` |
-| 72 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5689** | 0.4134 | 0.4196 | 5124s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ecomap` |
-| 73 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5681** | 0.4265 | 0.4393 | 4663s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_v4_biknn` |
-| 74 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5676** | 0.4112 | 0.4190 | 2658s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker_detox_role_ev_ctaxa` |
-| 75 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5675** | 0.4203 | 0.4307 | 5072s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_pgn` |
-| 76 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5654** | 0.3898 | 0.3825 | 6503s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_grobid_detox_role_ev_ctaxa` |
-| 77 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5651** | 0.3835 | 0.3485 | 6413s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_focus_ev_ctaxa` |
-| 78 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5634** | 0.4221 | 0.4131 | 2114s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_docling` |
-| 79 | SAIA / DeepSeek-4.1 | Architecture 2 (parallel chunks) | **0.5622** | 0.4244 | 0.4163 | 4043s | 42 | `architectures/llm_parallel_chunking_saia_deepseek-v4.1-flash-1017_fg_term` |
-| 80 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5617** | 0.4154 | 0.4302 | 5327s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_ggl` |
-| 81 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5615** | 0.4023 | 0.3622 | 4639s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_ev_ctaxa` |
-| 82 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5613** | 0.4018 | 0.3748 | 4483s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_docling` |
-| 83 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5604** | 0.4166 | 0.4264 | 4482s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn` |
-| 84 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5604** | 0.4075 | 0.4176 | 4683s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_b64k` |
-| 85 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5602** | 0.4053 | 0.4257 | 5002s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full_ctaxa_v4` |
-| 86 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.5593** | 0.4144 | 0.3923 | 12202s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg_term` |
-| 87 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5588** | 0.3968 | 0.3864 | 5220s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_focus` |
-| 88 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5588** | 0.4149 | 0.4282 | 4358s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox_role_ev_ctaxa` |
-| 89 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5585** | 0.3751 | 0.3467 | 20294s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_docling_full_ctaxa_v4` |
-| 90 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5584** | 0.3968 | 0.3991 | 5803s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_rawft` |
-| 91 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5562** | 0.4016 | 0.4059 | 5234s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full_ctaxa_v4_biknn` |
-| 92 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5539** | 0.4073 | 0.4126 | 4496s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning` |
-| 93 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5521** | 0.4165 | 0.4247 | 7333s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_lvlf` |
-| 94 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5520** | 0.3731 | 0.3870 | 4864s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_marker_detox_role_ev_ctaxa` |
-| 95 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5484** | 0.3966 | 0.3970 | 4690s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_marker_ev_ctaxa` |
-| 96 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5474** | 0.4118 | 0.4238 | 7646s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_lvl` |
-| 97 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5469** | 0.4084 | 0.4101 | 7425s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_lvl` |
-| 98 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5464** | 0.4044 | 0.4115 | 6567s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_fldr` |
-| 99 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5459** | 0.3998 | 0.3928 | 7796s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_s5` |
-| 100 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5446** | 0.4118 | 0.4279 | 3460s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox_role` |
-| 101 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5434** | 0.4228 | 0.4194 | 5073s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_grobid_ev_ctaxa` |
-| 102 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5427** | 0.3620 | 0.3341 | 6247s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full` |
-| 103 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5399** | 0.4153 | 0.4260 | 2775s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox` |
-| 104 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5351** | 0.3609 | 0.3207 | 6395s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full_focus` |
-| 105 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5304** | 0.3876 | 0.3910 | 7675s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_s5_plq` |
-| 106 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4833** | 0.3456 | 0.3686 | 9589s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg_trans` |
-| 107 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4706** | 0.3392 | 0.3919 | 18844s | 42 | `architectures/llm_parallel_chunking_saia_mistral-large-4-1t-a52b_fg` |
-| 108 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4565** | 0.3339 | 0.3566 | 12792s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg` |
-| 109 | llm_sections_parallel_hu_hu-reasoning_en | Sections experiment (parallel, EN) | **0.4476** | 0.3090 | 0.3059 | 11377s | 42 | `architectures/llm_sections_parallel_hu_hu-reasoning_en` |
-| 110 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4463** | 0.3321 | 0.3633 | 12085s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg_clean` |
-| 111 | llm_sections_parallel_saia_glm-5.3_en | Sections experiment (parallel, EN) | **0.4406** | 0.3051 | 0.3078 | 28911s | 42 | `architectures/llm_sections_parallel_saia_glm-5.3_en` |
-| 112 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4318** | 0.2885 | 0.3152 | 5179s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning` |
-| 113 | llm_sections_parallel_saia_glm-5.3-flash_en | Sections experiment (parallel, EN) | **0.4285** | 0.2920 | 0.2989 | 46716s | 42 | `architectures/llm_sections_parallel_saia_glm-5.3-flash_en` |
-| 114 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4056** | 0.2740 | 0.3112 | 7252s | 42 | `architectures/llm_parallel_chunking_saia_mistral-large-4-1t-a52b` |
-| 115 | HU / hu-reasoning | Architecture 2 (2nd gen chunks) | **0.4005** | 0.2776 | 0.3108 | 57271s | 42 | `architectures/llm_parallel_chunks` |
-| 116 | llm_sections_parallel_saia_deepseek-v4.1-flash-1017_en | Sections experiment (parallel, EN) | **0.3887** | 0.2685 | 0.2797 | 13080s | 42 | `architectures/llm_sections_parallel_saia_deepseek-v4.1-flash-1017_en` |
-| 117 | Other | Architecture 3 (RAG sections) | **0.3671** | 0.2239 | 0.2536 | 1802s | 42 | `architectures/llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn` |
-| 118 | Other | Architecture 3 (RAG sections) | **0.2803** | 0.1648 | 0.1953 | 1013s | 42 | `architectures/llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn_lvlsys2_ecomenu` |
-| 119 | llm_sections_parallel_hu_hu-reasoning_de | Sections experiment (parallel, DE) | **0.2498** | 0.2210 | 0.2191 | 13734s | 42 | `architectures/llm_sections_parallel_hu_hu-reasoning_de` |
-| 120 | llm_sections_sequential_hu_hu-reasoning_en | Sections experiment (sequential, EN) | **0.1629** | 0.1035 | 0.1360 | 12525s | 42 | `architectures/llm_sections_sequential_hu_hu-reasoning_en` |
-| 121 | llm_sections_parallel_saia_mistral-large-4-1t-a52b_en | Sections experiment (parallel, EN) | **0.1490** | 0.0929 | 0.1181 | 55705s | 42 | `architectures/llm_sections_parallel_saia_mistral-large-4-1t-a52b_en` |
+| 1 | qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm | Other | **0.6738** | 0.5612 | 0.5089 | 0s | 42 | `architectures/qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm` |
+| 2 | c1_oof_meta_plus_qwen27b_taxa_hier_ecoterm | Other | **0.6732** | 0.4221 | 0.4809 | 0s | 42 | `architectures/c1_oof_meta_plus_qwen27b_taxa_hier_ecoterm` |
+| 3 | ds41_lvlsys2_post_oofmeta_hab | Other | **0.6626** | 0.5085 | 0.5193 | 14s | 42 | `architectures/ds41_lvlsys2_post_oofmeta_hab` |
+| 4 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6590** | 0.5065 | 0.5182 | 0s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2_ectl_tgm_habv3dpt_r2d` |
+| 5 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6549** | 0.5147 | 0.5378 | 0s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ecomenu_ectl_tgm_habv3dpt_r2d` |
+| 6 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6503** | 0.4938 | 0.5112 | 94s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt_r2d` |
+| 7 | qwen27b_lvlsys2_post_oofmeta_habeco | Other | **0.6475** | 0.5466 | 0.4956 | 11s | 42 | `architectures/qwen27b_lvlsys2_post_oofmeta_habeco` |
+| 8 | c1_oof_meta_plus_qwen27b_multicall | Other | **0.6470** | 0.4372 | 0.4642 | 6s | 42 | `architectures/c1_oof_meta_plus_qwen27b_multicall` |
+| 9 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6455** | 0.5454 | 0.5023 | 0s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_lvlsys2_post_ecoe5` |
+| 10 | c1_oof_meta_plus_llama8b_taxa_names | Other | **0.6452** | 0.4539 | 0.4463 | 5s | 42 | `architectures/c1_oof_meta_plus_llama8b_taxa_names` |
+| 11 | c1_zero_llm_multismall_oof_stacker | Other | **0.6452** | 0.3584 | 0.4231 | 685s | 42 | `architectures/c1_zero_llm_multismall_oof_stacker` |
+| 12 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6444** | 0.4904 | 0.5084 | 80s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl_tgm_habv3dpt` |
+| 13 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6237** | 0.4987 | 0.4904 | 94s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt_r2d` |
+| 14 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6232** | 0.4984 | 0.4895 | 80s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgm_habv3dpt` |
+| 15 | c1_zero_llm_e5_base_suite_ectl_r2d | Other | **0.6204** | 0.3447 | 0.4152 | 0s | 42 | `architectures/c1_zero_llm_e5_base_suite_ectl_r2d` |
+| 16 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6192** | 0.4844 | 0.4984 | 2212s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2` |
+| 17 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6163** | 0.4946 | 0.4791 | 5127s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball` |
+| 18 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6147** | 0.5116 | 0.4691 | 6482s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys` |
+| 19 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6136** | 0.4918 | 0.5162 | 2329s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ecomenu` |
+| 20 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6102** | 0.4715 | 0.4901 | 973s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn` |
+| 21 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6098** | 0.4696 | 0.4758 | 2169s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ectl` |
+| 22 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6085** | 0.5030 | 0.4653 | 5331s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs` |
+| 23 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6068** | 0.5088 | 0.4848 | 4525s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys2_ecomenu` |
+| 24 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6065** | 0.4704 | 0.4828 | 1360s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_v4_biknn` |
+| 25 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6063** | 0.4828 | 0.5028 | 2166s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_dtknn` |
+| 26 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6058** | 0.5234 | 0.4763 | 4810s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys2` |
+| 27 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6056** | 0.4516 | 0.4618 | 4424s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_tgrp` |
+| 28 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6053** | 0.4866 | 0.4710 | 5300s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_idx` |
+| 29 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6036** | 0.4837 | 0.5012 | 2401s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_idx` |
+| 30 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.6017** | 0.4565 | 0.4673 | 5295s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_habpl` |
+| 31 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6002** | 0.4816 | 0.4914 | 1979s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_ecosys` |
+| 32 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5987** | 0.4621 | 0.4733 | 1143s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_ctaxa_v4_biknn` |
+| 33 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5985** | 0.4362 | 0.3784 | 5916s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker` |
+| 34 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5978** | 0.4577 | 0.4758 | 2499s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_haball` |
+| 35 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5972** | 0.4717 | 0.4895 | 2365s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2_ecomenu` |
+| 36 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5964** | 0.4640 | 0.4647 | 9729s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_dtsc` |
+| 37 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5959** | 0.4530 | 0.4516 | 2427s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_ev_ctaxa` |
+| 38 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5957** | 0.4544 | 0.4390 | 2911s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid` |
+| 39 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5953** | 0.4271 | 0.3924 | 3798s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker_role_ev_ctaxa` |
+| 40 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5945** | 0.4503 | 0.4609 | 38082s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_docling_full_ctaxa_v4` |
+| 41 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5942** | 0.4723 | 0.4945 | 2165s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_pgn` |
+| 42 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5939** | 0.4308 | 0.4390 | 5432s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_ectl` |
+| 43 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5933** | 0.4810 | 0.4692 | 4491s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_dtknn` |
+| 44 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5932** | 0.4655 | 0.4950 | 2473s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_habpl` |
+| 45 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5921** | 0.5005 | 0.4599 | 4460s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_ecosys` |
+| 46 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5917** | 0.4717 | 0.5014 | 1829s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_rawft` |
+| 47 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5908** | 0.4703 | 0.4902 | 1237s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlf` |
+| 48 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5896** | 0.4618 | 0.4756 | 2288s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_tgrp` |
+| 49 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5894** | 0.4233 | 0.4426 | 5278s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_minhjson_ctaxa_v4` |
+| 50 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5883** | 0.4400 | 0.4426 | 5553s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa` |
+| 51 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5883** | 0.4626 | 0.4804 | 928s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_minhjson_ctaxa_v4` |
+| 52 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5881** | 0.4543 | 0.4670 | 1465s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_b64k` |
+| 53 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5874** | 0.4696 | 0.4761 | 1495s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_svcg` |
+| 54 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5861** | 0.4489 | 0.4551 | 3120s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_s5` |
+| 55 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5856** | 0.4404 | 0.4671 | 2906s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_s5_plq` |
+| 56 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5854** | 0.4726 | 0.4959 | 2399s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys` |
+| 57 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5847** | 0.4784 | 0.4994 | 948s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4` |
+| 58 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5846** | 0.4496 | 0.4568 | 4945s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_ecomenu` |
+| 59 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5841** | 0.4453 | 0.4402 | 3076s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_lvl` |
+| 60 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5837** | 0.4197 | 0.4015 | 4458s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_marker` |
+| 61 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5815** | 0.4131 | 0.3736 | 3590s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_role` |
+| 62 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5798** | 0.4273 | 0.4286 | 4337s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017` |
+| 63 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5770** | 0.4441 | 0.4385 | 6762s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_lvl` |
+| 64 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5767** | 0.4339 | 0.3967 | 4105s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker_ev_ctaxa` |
+| 65 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5766** | 0.4167 | 0.3937 | 5240s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ev_ctaxa_ecomap` |
+| 66 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5759** | 0.4497 | 0.4632 | 1135s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_ctaxa_v4` |
+| 67 | c1_enc_verifier_saia_meta-llama-3.1-8b-instruct_m15 | Other | **0.5746** | 0.3192 | 0.3752 | 310s | 42 | `architectures/c1_enc_verifier_saia_meta-llama-3.1-8b-instruct_m15` |
+| 68 | c1_enc_verifier_hu_hu-reasoning_m15 | Other | **0.5738** | 0.3188 | 0.3499 | 2688s | 42 | `architectures/c1_enc_verifier_hu_hu-reasoning_m15` |
+| 69 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5727** | 0.4872 | 0.4630 | 6370s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svs` |
+| 70 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5716** | 0.4682 | 0.4754 | 2251s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_svs` |
+| 71 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5715** | 0.4222 | 0.4292 | 5846s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_dtsc` |
+| 72 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5715** | 0.4265 | 0.4278 | 4838s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg` |
+| 73 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5713** | 0.4157 | 0.4269 | 4451s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ev_ctaxa_v4_biknn` |
+| 74 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5713** | 0.4622 | 0.4793 | 1497s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_v4_biknn` |
+| 75 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5706** | 0.4353 | 0.4293 | 5825s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_grobid` |
+| 76 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5703** | 0.4139 | 0.3955 | 1962s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_focus_ev_ctaxa` |
+| 77 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5700** | 0.4122 | 0.4279 | 8392s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4` |
+| 78 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5689** | 0.4047 | 0.4083 | 4650s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa` |
+| 79 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5689** | 0.4134 | 0.4196 | 5124s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ecomap` |
+| 80 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5681** | 0.4265 | 0.4393 | 4663s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_v4_biknn` |
+| 81 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5676** | 0.4112 | 0.4190 | 2658s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_marker_detox_role_ev_ctaxa` |
+| 82 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5675** | 0.4203 | 0.4307 | 5072s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_pgn` |
+| 83 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5654** | 0.3898 | 0.3825 | 6503s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_grobid_detox_role_ev_ctaxa` |
+| 84 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5651** | 0.3835 | 0.3485 | 6413s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_focus_ev_ctaxa` |
+| 85 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5634** | 0.4221 | 0.4131 | 2114s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_docling` |
+| 86 | SAIA / DeepSeek-4.1 | Architecture 2 (parallel chunks) | **0.5622** | 0.4244 | 0.4163 | 4043s | 42 | `architectures/llm_parallel_chunking_saia_deepseek-v4.1-flash-1017_fg_term` |
+| 87 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5617** | 0.4154 | 0.4302 | 5327s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_ggl` |
+| 88 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5615** | 0.4023 | 0.3622 | 4639s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_full_ev_ctaxa` |
+| 89 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5613** | 0.4018 | 0.3748 | 4483s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_docling` |
+| 90 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5604** | 0.4166 | 0.4264 | 4482s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn` |
+| 91 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5604** | 0.4075 | 0.4176 | 4683s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_b64k` |
+| 92 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5602** | 0.4053 | 0.4257 | 5002s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full_ctaxa_v4` |
+| 93 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.5593** | 0.4144 | 0.3923 | 12202s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg_term` |
+| 94 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5588** | 0.3968 | 0.3864 | 5220s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_focus` |
+| 95 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5588** | 0.4149 | 0.4282 | 4358s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox_role_ev_ctaxa` |
+| 96 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5585** | 0.3751 | 0.3467 | 20294s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_docling_full_ctaxa_v4` |
+| 97 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5584** | 0.3968 | 0.3991 | 5803s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_rawft` |
+| 98 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5562** | 0.4016 | 0.4059 | 5234s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full_ctaxa_v4_biknn` |
+| 99 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5539** | 0.4073 | 0.4126 | 4496s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning` |
+| 100 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5521** | 0.4165 | 0.4247 | 7333s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_lvlf` |
+| 101 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5520** | 0.3731 | 0.3870 | 4864s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_marker_detox_role_ev_ctaxa` |
+| 102 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5484** | 0.3966 | 0.3970 | 4690s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_marker_ev_ctaxa` |
+| 103 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5474** | 0.4118 | 0.4238 | 7646s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_lvl` |
+| 104 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5469** | 0.4084 | 0.4101 | 7425s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_lvl` |
+| 105 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5464** | 0.4044 | 0.4115 | 6567s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_fldr` |
+| 106 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5459** | 0.3998 | 0.3928 | 7796s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_s5` |
+| 107 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5446** | 0.4118 | 0.4279 | 3460s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox_role` |
+| 108 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5434** | 0.4228 | 0.4194 | 5073s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_grobid_ev_ctaxa` |
+| 109 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5427** | 0.3620 | 0.3341 | 6247s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full` |
+| 110 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.5399** | 0.4153 | 0.4260 | 2775s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_grobid_detox` |
+| 111 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5351** | 0.3609 | 0.3207 | 6395s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_full_focus` |
+| 112 | HU / hu-reasoning | Architecture 3 (RAG sections) | **0.5304** | 0.3876 | 0.3910 | 7675s | 42 | `architectures/llm_rag_sections_hu_hu-reasoning_autoparser_s5_plq` |
+| 113 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4833** | 0.3456 | 0.3686 | 9589s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg_trans` |
+| 114 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4706** | 0.3392 | 0.3919 | 18844s | 42 | `architectures/llm_parallel_chunking_saia_mistral-large-4-1t-a52b_fg` |
+| 115 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4565** | 0.3339 | 0.3566 | 12792s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg` |
+| 116 | llm_sections_parallel_hu_hu-reasoning_en | Sections experiment (parallel, EN) | **0.4476** | 0.3090 | 0.3059 | 11377s | 42 | `architectures/llm_sections_parallel_hu_hu-reasoning_en` |
+| 117 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4463** | 0.3321 | 0.3633 | 12085s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning_fg_clean` |
+| 118 | llm_sections_parallel_saia_glm-5.3_en | Sections experiment (parallel, EN) | **0.4406** | 0.3051 | 0.3078 | 28911s | 42 | `architectures/llm_sections_parallel_saia_glm-5.3_en` |
+| 119 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4318** | 0.2885 | 0.3152 | 5179s | 42 | `architectures/llm_parallel_chunking_hu_hu-reasoning` |
+| 120 | llm_sections_parallel_saia_glm-5.3-flash_en | Sections experiment (parallel, EN) | **0.4285** | 0.2920 | 0.2989 | 46716s | 42 | `architectures/llm_sections_parallel_saia_glm-5.3-flash_en` |
+| 121 | HU / hu-reasoning | Architecture 2 (parallel chunks) | **0.4056** | 0.2740 | 0.3112 | 7252s | 42 | `architectures/llm_parallel_chunking_saia_mistral-large-4-1t-a52b` |
+| 122 | HU / hu-reasoning | Architecture 2 (2nd gen chunks) | **0.4005** | 0.2776 | 0.3108 | 57271s | 42 | `architectures/llm_parallel_chunks` |
+| 123 | llm_sections_parallel_saia_deepseek-v4.1-flash-1017_en | Sections experiment (parallel, EN) | **0.3887** | 0.2685 | 0.2797 | 13080s | 42 | `architectures/llm_sections_parallel_saia_deepseek-v4.1-flash-1017_en` |
+| 124 | Other | Architecture 3 (RAG sections) | **0.3671** | 0.2239 | 0.2536 | 1802s | 42 | `architectures/llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn` |
+| 125 | Other | Architecture 3 (RAG sections) | **0.2803** | 0.1648 | 0.1953 | 1013s | 42 | `architectures/llm_rag_sections_saia_meta-llama-3.1-8b-instruct_autoparser_ctaxa_v4_biknn_lvlsys2_ecomenu` |
+| 126 | llm_sections_parallel_hu_hu-reasoning_de | Sections experiment (parallel, DE) | **0.2498** | 0.2210 | 0.2191 | 13734s | 42 | `architectures/llm_sections_parallel_hu_hu-reasoning_de` |
+| 127 | llm_sections_sequential_hu_hu-reasoning_en | Sections experiment (sequential, EN) | **0.1629** | 0.1035 | 0.1360 | 12525s | 42 | `architectures/llm_sections_sequential_hu_hu-reasoning_en` |
+| 128 | llm_sections_parallel_saia_mistral-large-4-1t-a52b_en | Sections experiment (parallel, EN) | **0.1490** | 0.0929 | 0.1181 | 55705s | 42 | `architectures/llm_sections_parallel_saia_mistral-large-4-1t-a52b_en` |
 
 ## 4. Offline router & consensus reference values (0 API calls)
 
