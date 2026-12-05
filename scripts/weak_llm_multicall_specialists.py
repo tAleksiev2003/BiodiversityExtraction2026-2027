@@ -491,6 +491,7 @@ def main() -> None:
     parser.add_argument("--rpm", type=int, default=25)
     parser.add_argument("--fields", default="taxa,level,eco_term,service")
     parser.add_argument("--base-suite", default=str(ZERO_LLM_BASE_PRED))
+    parser.add_argument("--tag-suffix", default="", help="Optional suffix for checkpoint directory (e.g. _oof12)")
     parser.add_argument("--save-winner", action="store_true")
     args = parser.parse_args()
 
@@ -510,7 +511,7 @@ def main() -> None:
     de_texts, knn_map = _load_texts_and_knn(train_gold, dev_gold, dev_ids)
     client = RobustOpenAICompatClient(args.provider, args.model, 0.0, args.rpm)
 
-    tag = re.sub(r"[^a-zA-Z0-9._-]+", "_", f"{args.provider}_{args.model}")
+    tag = re.sub(r"[^a-zA-Z0-9._-]+", "_", f"{args.provider}_{args.model}{args.tag_suffix}")
     ckpt_dir = REPO_ROOT / "outputs/specialists" / f"multicall_{tag}"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 

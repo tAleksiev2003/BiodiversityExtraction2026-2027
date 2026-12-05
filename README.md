@@ -5,6 +5,7 @@ Goal: fill a structured German record from a paper PDF (habitats, species groups
 ecosystem types, biodiversity measures). Leaderboard metric: C1 Macro-F1.
 Dev set: 100 papers with PDF (`data/gold/dev_100_ids.txt`).
 All runs with scores: [docs/experiment_matrix.md](docs/experiment_matrix.md).
+**Quick Start & Reproduction Guide (all CLI commands + TU Nextcloud weights layout):** [docs/REPRODUCE.md](docs/REPRODUCE.md).
 
 ## 1. Task (exact assignment)
 

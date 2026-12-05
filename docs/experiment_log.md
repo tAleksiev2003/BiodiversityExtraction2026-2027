@@ -248,6 +248,11 @@ Only the v4 Micro gain on DeepSeek 4.1 has a CI that excludes zero. Within our o
 - *Leak-Free Generalization Check (`scripts/train_holdout_generalization_check.py`, queued in `bio_verify_gen_saia` behind Llama-8B verifier):* Evaluates `DS_base` vs `DS_lvlsys2` on 50 deterministic unseen Train-Holdout papers (`seed=42`, `--knn-exclude-self`), with `A2b` & `R2d` fit strictly on the remaining 858 train papers (0% leakage) to measure true out-of-sample lift free of Dev-100 selection bias.
 - *Production Test-500 CLI & CodaBench Validator (`scripts/run_production_pipeline.py`):* Supports `--mode shared_task` (`0.6590` stack) and `--mode real_world` (domain-neutral without DB-specific `ectl`/`A2b`/`R2d`), plus full schema & ID coverage verification (`--validate-zip`).
 
+- *Phase-7b Follow-Up Checks (5 Dec, `lenlenovo` HU + `gruenau9` GPU 2):*
+  - **`Qwen3.6-27B` Hierarchical `eco_term` v2 gated by 12-Enc OOF-Meta (`45` calls, `bio_p7b_hu`, `EXIT=0`):** `0.6559 -> 0.6562` (`eco_cat 0.791 / eco_term 0.635`, +0.002 vs OOF-Meta alone). Confirms that the higher-recall `51`-call `e5-base` category gate (`eco_term 0.727`, `C1 0.6738`) remains the optimal drill-down trigger.
+  - **`c1_ecosystem_service_e5_base_grobid_5ep` (`gruenau9` GPU 2, 0 LLM calls):** **REJECTED** — `cat 0.1887 / term 0.0678` (`Recall 0.625`, `Precision 0.111`, heavy over-firing from `pos_weight=20` on 78%-empty services); `S1` TF-IDF (`0.235/0.195` Dev, `0.517/0.378` OOF) and Qwen `svcg+svs` (`0.625/0.471`) remain strictly better for `ecosystem_service`.
+  - **`c1_ecosystem_type_e5_small_firstpages_5ep` & `c1_species_group_e5_small_firstpages_5ep`:** completed cleanly on GPU 2.
+
 **Phase-7 Route- & Scale-Diverse 12-Encoder Zero-LLM Meta-Stacker + Leak-Free Holdout-50 Hierarchical `eco_term` Proof COMPLETE (5 Dec, `gruenau9` GPU 2 + `lenlenovo`): ZERO-LLM SUITE BEATS MINH-DS (`C1 = 0.6559` vs `0.6508`, 0 API CALLS!), 1-CALL DEEPSEEK HITS `0.6718` C1, 1-CALL QWEN HITS `0.6602` / `0.5536` C1+C2b, AND HOLDOUT-50 PROVES HIERARCHICAL `eco_term` GENERALIZES (+4.2 PTS OUT-OF-SAMPLE)!**
 - *5 New Route- & Scale-Diverse Small Encoders (`gruenau9` GPU 2, 0 API calls):*
   - **`c1_habitat_e5_base_firstpages_5ep` (278M `firstpages` 8k):** **`habitat = 0.7923`** (`P 0.844 / R 0.746`) — new best single-encoder habitat detector (beats `hab_v3d` `0.786` & Minh-DS `0.790`!).

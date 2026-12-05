@@ -195,6 +195,19 @@ def extract_field_labels(
                     vals.add(f"TERM::{t}")
                     if c:
                         term_cats[t][c] += 1
+        elif field == "ecosystem_service":
+            vals = set()
+            for s in rec.get("ecosystem_service") or []:
+                if not isinstance(s, dict):
+                    continue
+                c = str(s.get("category") or "").strip()
+                t = str(s.get("term") or "").strip()
+                if c:
+                    vals.add(f"CAT::{c}")
+                if t:
+                    vals.add(f"TERM::{t}")
+                    if c:
+                        term_cats[t][c] += 1
         else:
             raise ValueError(f"Unsupported field: {field}")
         for v in vals:
@@ -223,6 +236,16 @@ def record_label_set(rec: dict[str, Any], field: str) -> set[str]:
             if e.get("term"):
                 vals.add(f"TERM::{str(e['term']).strip()}")
         return vals
+    if field == "ecosystem_service":
+        vals_s: set[str] = set()
+        for s in rec.get("ecosystem_service") or []:
+            if not isinstance(s, dict):
+                continue
+            if s.get("category"):
+                vals_s.add(f"CAT::{str(s['category']).strip()}")
+            if s.get("term"):
+                vals_s.add(f"TERM::{str(s['term']).strip()}")
+        return vals_s
     raise ValueError(f"Unsupported field: {field}")
 
 
@@ -461,13 +484,26 @@ def decode_predictions(
             for c in sorted(cats - used_cats):
                 entries.append({"category": c, "term": None})
             rec["ecosystem_type"] = entries
+        elif field == "ecosystem_service":
+            cats = {x[len("CAT::") :] for x in active if x.startswith("CAT::")}
+            terms = [x[len("TERM::") :] for x in active if x.startswith("TERM::")]
+            entries_s: list[dict[str, Any]] = []
+            used_cats_s: set[str] = set()
+            for t in terms:
+                c = term_to_cat.get(t)
+                entries_s.append({"category": c, "term": t})
+                if c:
+                    used_cats_s.add(c)
+            for c in sorted(cats - used_cats_s):
+                entries_s.append({"category": c, "term": None})
+            rec["ecosystem_service"] = entries_s
         records[zid] = rec
     return records
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fine-tune window-level e5-base detector for one C1 field.")
-    parser.add_argument("--field", choices=["habitat", "species_group", "ecosystem_type", "biodiversity_level"], required=True)
+    parser.add_argument("--field", choices=["habitat", "species_group", "ecosystem_type", "biodiversity_level", "ecosystem_service"], required=True)
     parser.add_argument("--route", choices=["firstpages", "grobid"], default="grobid")
     parser.add_argument("--max-chars", type=int, default=12000)
     parser.add_argument("--min-support", type=int, default=5)
