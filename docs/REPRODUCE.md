@@ -94,19 +94,38 @@ Requires **no GPU** and **no Nextcloud download**. Runs via our unified producti
 
 ## Recipe 2 — Zero-LLM 12-Encoder OOF Meta-Stacker (`0.6559` C1, 0 API Calls)
 
-### Option A: Using the `< 3 MB` Nextcloud Score Bundle (CPU, ~10 min, 0 API calls)
+### Recommended for Teammates: Stage-2 Independent Inference Verification (~1–2 min GPU / ~10–15 min CPU)
+
+To independently verify that our trained weights actually reproduce our exact Dev-100 probabilities (no hidden bugs or leakage in the pre-computed `.npz` files), download `encoder_weights_12models/` (~10.3 GB, deduplicated) from the TU Nextcloud share into `outputs/` and run:
 
 ```bash
+# 1. Independently re-score all 100 Dev papers from the saved full_model_state.pt weights
+#    (auto-detects CUDA / Apple MPS / CPU; prints max_abs_diff vs. saved .npz!):
+.venv/bin/python -u scripts/predict_c1_encoders.py --split dev --overwrite-npz
+
+# 2. Run the 5-fold Train-OOF Meta-Stacker on CPU (~10 min, 0 API calls):
 .venv/bin/python -u scripts/c1_oof_meta_stacker.py --save-winner
 ```
+
+*(For **Test-500**, pass `--split test --ids-file data/gold/test_500_ids.txt --gold-jsonl data/gold/test.jsonl` to `predict_c1_encoders.py`.)*
+
+### Quick Check Only: Using the `401 KB` Score Bundle (~10 min CPU, 0 API calls)
+
+If you only want to verify the Meta-Stacker & combo evaluation without downloading the 10 GB weights, unzip `dev_scores_bundle.zip` (`401 KB`) into the repo root and run step 2 above (`c1_oof_meta_stacker.py --save-winner`).
 
 Outputs a validated CodaBench ZIP at:
 `outputs/architectures/c1_zero_llm_multismall_oof_stacker/c1_zero_llm_multismall_oof_stacker_submission.zip`
 
-### Option B: Retraining the Encoders from Scratch on GPU (`gruenau9` A100, ~10 min/encoder)
+### Compute Cost Reference (Why Stage-3 Full Retraining Is Optional)
+
+| Verification Stage | What It Verifies | Compute & Runtime |
+|---|---|---|
+| **Stage 1 (`dev_scores_bundle.zip`, 401 KB)** | Meta-Stacker, post-processing, combos, evaluator | CPU only, **~10 min** |
+| **Stage 2 (`encoder_weights_12models/`, ~10.3 GB) *(Recommended)*** | **End-to-end independent inference** from our trained weights on Dev-100 (or Test-500) + Meta-Stacker | GPU / Apple MPS: **~1–2 min** (+10 min CPU stacker); CPU-only: **~10–15 min** (+10 min stacker) |
+| **Stage 3 (Full retraining from scratch, optional)** | Training code (`c1_encoder_suite_finetune.py`, 5-fold OOF + final model × 12 encoders) | **~2 hours** on an NVIDIA A100 GPU (not required for routine verification) |
 
 ```bash
-# Example (repeat for habitat, ecosystem_type, species_group, biodiversity_level & e5-small/firstpages):
+# Optional Stage-3 retraining command (repeat per field/route/backbone if ever needed):
 .venv/bin/python -u scripts/c1_encoder_suite_finetune.py \
   --field ecosystem_type --route grobid --max-chars 12000 \
   --backbone intfloat/multilingual-e5-base --epochs 5 --batch-size 32
