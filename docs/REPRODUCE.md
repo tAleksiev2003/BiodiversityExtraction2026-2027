@@ -10,10 +10,11 @@ This guide explains how to reproduce our **3 flagship pipelines** on `Dev-100` (
 
 | Recipe | Model & Requirements | Dev-100 C1 | C1+C2b | Micro | Needs Cloud Weights? |
 |---|---|---:|---:|---:|---|
+| **0. Phase-9 #1 Overall (Single-Provider)** | DeepSeek-4.1 + 16-Enc `qfallback` + OOF Service Gate + 90k Megabook HMT + 3× SC `eco_term` | **0.7013** | **0.5518** | **0.5533** | **Yes** (`<1 MB` scores or 12 GB weights) |
 | **1. 1-Call CPU-Only** *(simplest)* | DeepSeek-4.1 (1 call/paper, CPU only) | **0.6504** *(0.6548 w/ R2d)* | 0.5017 | 0.5079 | **No** (0 MB) |
-| **2. Zero-LLM Meta-Stacker** *(0 API calls)* | 12 small `e5` encoders (`118M`/`278M`) + OOF LogReg | **0.6559** | 0.4063 *(+S1)* | 0.4343 | **Yes** (`<3 MB` scores or weights) |
-| **3a. 1-Call DS + 12-Enc OOF-Meta** | DeepSeek-4.1 (1 call) + 12-Enc OOF-Meta (`hab+eco`) | **0.6718** | 0.5136 | **0.5215** | **Yes** (`<3 MB` scores) |
-| **3b. Open-Weights #1 (No DeepSeek!)** | Qwen3.6-27B (~1.51 calls) + OOF-Meta + Hier. `eco_term` | **0.6738** | **0.5612** | 0.5089 | **Yes** (`<3 MB` scores) |
+| **2. Zero-LLM Meta-Stacker** *(0 API calls)* | 16 small encoders (`12× e5` + `4× gbert-base`, `--quality-fallback`) + OOF LogReg | **0.6635** | 0.3686 *(0.4063 w/ S1)* | 0.4357 | **Yes** (`<1 MB` scores or 12 GB weights) |
+| **3a. 1-Call DS + 16-Enc OOF-Meta** | DeepSeek-4.1 (1 call) + 16-Enc OOF-Meta (`hab+eco+lvl`) | **0.6764** | 0.5168 | 0.5236 | **Yes** (`<1 MB` scores) |
+| **3b. Open-Weights #1 (No DeepSeek!)** | Qwen3.6-27B (~1.51 calls) + OOF-Meta + Hier. `eco_term` | **0.6738** | **0.5612** | 0.5089 | **Yes** (`<1 MB` scores) |
 | *Reference: Minh-DS (Pipeline F)* | *DeepSeek-4.1 (2 calls, full-doc, GPU-OCR)* | *0.6508* | *0.5389* | *0.5032* | — |
 
 ---
@@ -72,8 +73,12 @@ Two packages are provided so teammates do not have to download unused models:
    └── service_detectors/
        └── best_predictions.jsonl
    ```
-2. **`encoder_weights_12models/` (`~12 GB` total for all 16 deduplicated models: 12× `e5` + 4× `110M gbert-base`):**
-   Contains each encoder's `model/` directory (`full_model_state.pt`, tokenizer, config) for running inference on **new unseen PDFs** (e.g., `Test-500`). Excluded: rejected `e5-large` and `ecosystem_service` models.
+2. **`phase9_dev_scores_bundle.zip` (`0.55 MB`) — Phase-9 Flagship (`C1 = 0.7013`) Scores & Megabook Checkpoint:**
+   Unzip directly into the repo root to populate `outputs/phase9_sanitized_npz/`, `c1_zero_llm_multismall_oof_stacker_qfallback` (`0.6635`), `mbhmt90k` (23 Megabooks), and `ds41_phase9_qfallback_svcgate_mbhmt90k_sc3of3_ecoterm` (`0.7013`). Re-assemble in ~12s via `.venv/bin/python -u scripts/phase9_generalizable_assembly.py`.
+3. **`parsed_text_marker_cache.zip` (`10.9 MB`, 146 files) & `parsed_text_grobid_cache.zip` (`42.0 MB`, 1,053 files) — Pre-Parsed Text Caches (University TU Cloud only):**
+   Unzip directly into the repo root to populate `data/parsed_text/{marker_dev,marker_train,grobid_dev,grobid_train}/` without needing to run Marker GPU OCR or a local GROBID Docker server. Required for `--quality-fallback` (OCR de-kerning & Marker fallback on scanned PDFs).
+4. **`encoder_weights_12models/` (`~12 GB` total for all 16 deduplicated models: 12× `e5` + 4× `110M gbert-base`):**
+   Contains each encoder's `model/` directory (`full_model_state.pt`, tokenizer, config) for running independent Stage-2 inference on `Dev-100` (`--quality-fallback`) or **new unseen PDFs** (`Test-500`). Excluded: rejected `e5-large` and `ecosystem_service` models.
 
 ---
 
