@@ -309,12 +309,12 @@ def build_model(backbone_id: str, num_labels: int):
     return E5MultiLabel()
 
 
-def make_token_windows(tokenizer, text: str) -> list[list[int]]:
+def make_token_windows(tokenizer, text: str, prefix: str = E5_PASSAGE_PREFIX) -> list[list[int]]:
     """Splits one paper into overlapping 512-token windows (stride 256)."""
     if not text.strip():
         return []
     ids = tokenizer(
-        f"{E5_PASSAGE_PREFIX}{text}",
+        f"{prefix}{text}",
         add_special_tokens=True,
         truncation=True,
         max_length=4096,
@@ -335,17 +335,19 @@ def make_token_windows(tokenizer, text: str) -> list[list[int]]:
 class WindowDataset:
     """Flattened (window_input_ids, paper_label_vector) pairs."""
 
-    def __init__(self, tokenizer, texts: list[str], labels: np.ndarray):
+    def __init__(self, tokenizer, texts: list[str], labels: np.ndarray, prefix: str = E5_PASSAGE_PREFIX):
         self.rows: list[tuple[list[int], np.ndarray]] = []
         for text, label in zip(texts, labels):
-            for window in make_token_windows(tokenizer, text):
+            for window in make_token_windows(tokenizer, text, prefix=prefix):
                 self.rows.append((window, label))
 
     def __len__(self) -> int:
         return len(self.rows)
 
 
-def predict_paper_probs(model, tokenizer, texts: list[str], num_labels: int, batch_size: int = 32) -> np.ndarray:
+def predict_paper_probs(
+    model, tokenizer, texts: list[str], num_labels: int, batch_size: int = 32, prefix: str = E5_PASSAGE_PREFIX
+) -> np.ndarray:
     """Window-level inference with paper-level MAX aggregation per label."""
     import torch
 
@@ -354,7 +356,7 @@ def predict_paper_probs(model, tokenizer, texts: list[str], num_labels: int, bat
     paper_probs = np.zeros((len(texts), num_labels), dtype=np.float32)
     with torch.no_grad():
         for paper_idx, text in enumerate(texts):
-            windows = make_token_windows(tokenizer, text)
+            windows = make_token_windows(tokenizer, text, prefix=prefix)
             if not windows:
                 continue
             probs = []
@@ -404,7 +406,8 @@ def train_one_model(
     pos_weight = torch.tensor(pw, dtype=torch.float32, device=device)
     loss_fn = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
-    dataset = WindowDataset(tokenizer, texts, labels_np)
+    prefix = E5_PASSAGE_PREFIX if "e5" in backbone_id.lower() else ""
+    dataset = WindowDataset(tokenizer, texts, labels_np, prefix=prefix)
     print(f"    windows: {len(dataset)}", flush=True)
 
     def collate(indices):
@@ -430,22 +433,28 @@ def train_one_model(
         return max(0.0, (total_steps - step) / max(1, total_steps - warmup))
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+    use_bf16 = device.type == "cuda" and "deberta" not in backbone_id.lower()
     model.train()
     for epoch in range(epochs):
         running = 0.0
         for input_ids, attention, y in loader:
             input_ids, attention, y = input_ids.to(device), attention.to(device), y.to(device)
             optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 logits = model(input_ids=input_ids, attention_mask=attention)
                 loss = loss_fn(logits, y)
             loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
             scheduler.step()
             running += float(loss.detach())
         print(f"    epoch {epoch + 1}/{epochs} avg loss {running / max(1, len(loader)):.4f}", flush=True)
 
-    val_probs = predict_paper_probs(model, tokenizer, val_texts, num_labels, batch_size) if val_texts is not None else None
+    val_probs = (
+        predict_paper_probs(model, tokenizer, val_texts, num_labels, batch_size, prefix=prefix)
+        if val_texts is not None
+        else None
+    )
     return model, val_probs
 
 
@@ -538,7 +547,37 @@ def main() -> None:
     dev_texts, dev_sources = load_routed_texts(data_root, dev_gold, dev_ids, args.route, args.max_chars, is_train=False)
     print(f"[{model_id}] labels={len(labels)} | train={len(train_ids)} (pos sum={int(Y_train.sum())}) | dev={len(dev_ids)}", flush=True)
 
-    tokenizer = AutoTokenizer.from_pretrained(args.backbone)
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(args.backbone)
+    except Exception:
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(args.backbone, use_fast=False)
+        except Exception:
+            from huggingface_hub import hf_hub_download
+            from tokenizers import Tokenizer
+            from tokenizers.models import WordPiece
+            from tokenizers.normalizers import BertNormalizer
+            from tokenizers.pre_tokenizers import BertPreTokenizer
+            from tokenizers.processors import TemplateProcessing
+            from transformers import PreTrainedTokenizerFast
+
+            vocab_path = hf_hub_download(args.backbone, "vocab.txt", local_files_only=True)
+            tok_backend = Tokenizer(WordPiece.from_file(vocab_path, unk_token="[UNK]"))
+            tok_backend.normalizer = BertNormalizer(lowercase=False, strip_accents=False)
+            tok_backend.pre_tokenizer = BertPreTokenizer()
+            tok_backend.post_processor = TemplateProcessing(
+                single="[CLS] $A [SEP]",
+                pair="[CLS] $A [SEP] $B:1 [SEP]:1",
+                special_tokens=[("[CLS]", tok_backend.token_to_id("[CLS]")), ("[SEP]", tok_backend.token_to_id("[SEP]"))],
+            )
+            tokenizer = PreTrainedTokenizerFast(
+                tokenizer_object=tok_backend,
+                unk_token="[UNK]",
+                sep_token="[SEP]",
+                pad_token="[PAD]",
+                cls_token="[CLS]",
+                mask_token="[MASK]",
+            )
 
     # 5-fold OOF for strictly train-only threshold calibration
     oof = np.zeros_like(Y_train)
@@ -566,7 +605,8 @@ def main() -> None:
     print(f"[{model_id}] training final model on all {len(train_ids)} train papers", flush=True)
     model, _ = train_one_model(args.backbone, tokenizer, train_texts, Y_train, epochs=args.epochs, batch_size=args.batch_size)
     print(f"[{model_id}] final model done in {time.time() - t0:.1f}s", flush=True)
-    dev_scores = predict_paper_probs(model, tokenizer, dev_texts, len(labels), args.batch_size)
+    prefix = E5_PASSAGE_PREFIX if "e5" in args.backbone.lower() else ""
+    dev_scores = predict_paper_probs(model, tokenizer, dev_texts, len(labels), args.batch_size, prefix=prefix)
 
     preds_def = decode_predictions(args.field, dev_ids, dev_scores, labels, thresholds, term_to_cat)
     preds_pt = decode_predictions(args.field, dev_ids, dev_scores, labels, tuned_thresholds, term_to_cat)
