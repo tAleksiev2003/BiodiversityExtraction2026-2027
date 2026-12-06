@@ -64,11 +64,15 @@ Two packages are provided so teammates do not have to download unused models:
    │   ├── c1_ecosystem_type_e5_base_firstpages_5ep/
    │   ├── c1_species_group_e5_base_grobid_5ep/
    │   ├── c1_species_group_e5_small_grobid_5ep/
-   │   └── c1_species_group_e5_base_firstpages_5ep/
+   │   ├── c1_species_group_e5_base_firstpages_5ep/
+   │   ├── c1_habitat_gbert_base_firstpages_5ep/
+   │   ├── c1_biodiversity_level_gbert_base_grobid_5ep/
+   │   ├── c1_ecosystem_type_gbert_base_grobid_5ep/
+   │   └── c1_species_group_gbert_base_grobid_5ep/
    └── service_detectors/
        └── best_predictions.jsonl
    ```
-2. **`encoder_weights_core/` (`~4.3 GB` for the 4 core `e5-base` models, or `~10 GB` for all 12 ensemble models):**
+2. **`encoder_weights_12models/` (`~12 GB` total for all 16 deduplicated models: 12× `e5` + 4× `110M gbert-base`):**
    Contains each encoder's `model/` directory (`full_model_state.pt`, tokenizer, config) for running inference on **new unseen PDFs** (e.g., `Test-500`). Excluded: rejected `e5-large` and `ecosystem_service` models.
 
 ---

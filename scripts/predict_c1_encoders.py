@@ -58,6 +58,10 @@ DEFAULT_MODELS = [
     "outputs/c1_encoders/c1_species_group_e5_base_grobid_5ep",
     "outputs/c1_encoders/c1_species_group_e5_small_grobid_5ep",
     "outputs/c1_encoders/c1_species_group_e5_base_firstpages_5ep",
+    "outputs/c1_encoders/c1_habitat_gbert_base_firstpages_5ep",
+    "outputs/c1_encoders/c1_biodiversity_level_gbert_base_grobid_5ep",
+    "outputs/c1_encoders/c1_ecosystem_type_gbert_base_grobid_5ep",
+    "outputs/c1_encoders/c1_species_group_gbert_base_grobid_5ep",
 ]
 
 
