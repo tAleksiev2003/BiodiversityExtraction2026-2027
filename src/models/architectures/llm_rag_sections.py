@@ -1640,6 +1640,8 @@ def main() -> None:
     parser.add_argument("--eco-term-menu", action="store_true", help="Inject Train-908 TF-IDF Top-8 likely ecosystem_type term candidates into v4 prompt")
     parser.add_argument("--sparse-level-doctype-gate", action="store_true", help="Drop biodiversity_level on Train-908 >=80%%-empty bibtex_types (book/incollection/misc; R2d)")
     parser.add_argument("--habitat-detector-preds", default=None, help="Optional JSONL path of a trained habitat detector (e.g. hab_v3d_ptuned) to union into habitat")
+    parser.add_argument("--megabook-hmt-chars", type=int, default=0, help="If >0, documents >= --megabook-min-bytes use Head+Mid+Tail full-text sampling of this total char budget")
+    parser.add_argument("--megabook-min-bytes", type=int, default=250000, help="Byte threshold for triggering adaptive Megabook Head+Mid+Tail context (default 250000)")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
@@ -1656,7 +1658,10 @@ def main() -> None:
             dev_ids = sorted(gold.keys())
     else:
         gold = load_jsonl_by_id(REPO_ROOT / "data/gold/dev.jsonl")
-        dev_ids = [l.strip() for l in (REPO_ROOT / "data/gold/dev_100_ids.txt").read_text().splitlines() if l.strip()]
+        if args.ids_file:
+            dev_ids = [l.strip() for l in Path(args.ids_file).read_text().splitlines() if l.strip()]
+        else:
+            dev_ids = [l.strip() for l in (REPO_ROOT / "data/gold/dev_100_ids.txt").read_text().splitlines() if l.strip()]
     if args.limit:
         dev_ids = dev_ids[: args.limit]
 
@@ -1767,6 +1772,7 @@ def main() -> None:
         (f"_pc{args.part_chars // 1000}k" if (args.full_text and args.part_chars != 80000) else ""),
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
+        (f"_mbhmt{args.megabook_hmt_chars // 1000}k" if args.megabook_hmt_chars > 0 else ""),
     ])
     run_model_id = f"{MODEL_BASE_ID}_{args.provider}_{model_slug}{parser_suffix}{opt_suffix}"
     run_title = f"Architecture 3 (RAG-Anchored Sections{parser_label}{opt_suffix}): {actual_model}"
@@ -1810,6 +1816,39 @@ def main() -> None:
             sections = extract_grobid_chunks(zot_id, rec, pdf_dir, args.grobid_url)
         else:
             sections = extract_semantic_sections(zot_id, rec, pdf_dir)
+
+        effective_budget = args.budget_chars
+        if args.megabook_hmt_chars > 0:
+            full_candidates = [
+                REPO_ROOT / f"data/parsed_text/marker_{args.split}/{zot_id}.md",
+                REPO_ROOT / f"data/parsed_text/{args.split}_full/{zot_id}_full.txt",
+            ]
+            best_full = ""
+            for fc in full_candidates:
+                if fc.exists():
+                    ft = fc.read_text(encoding="utf-8", errors="ignore").strip()
+                    if len(ft.encode("utf-8")) >= args.megabook_min_bytes:
+                        # Prefer cleaner text (lower single-char OCR ratio)
+                        toks = ft[:15000].split()
+                        scr = (sum(1 for t in toks if len(t) == 1 and t.isalpha()) / max(len(toks), 1))
+                        if not best_full or scr <= 0.12:
+                            best_full = ft
+                            if scr <= 0.12:
+                                break
+            if best_full:
+                h_n = int(args.megabook_hmt_chars * 0.33)
+                m_n = int(args.megabook_hmt_chars * 0.39)
+                t_n = int(args.megabook_hmt_chars * 0.28)
+                n_all = len(best_full)
+                mid_start = max(h_n, int(n_all * 0.45) - m_n // 2)
+                mid_end = min(n_all - t_n, mid_start + m_n)
+                sections = [
+                    {"section_name": "OPENING / SUMMARY / TOC", "text": best_full[:h_n]},
+                    {"section_name": "MIDDLE BODY CHAPTERS", "text": best_full[mid_start:mid_end]},
+                    {"section_name": "LATE CHAPTERS / CONCLUSION", "text": best_full[-t_n:]},
+                ]
+                effective_budget = max(args.budget_chars, args.megabook_hmt_chars + 15000)
+
         combined_clean_text = " ".join(s["text"] for s in sections)
         effective_k = 3 if (args.v4_prompt and args.top_k == 2) else args.top_k
         few_shots = retriever.retrieve_top_k(
@@ -1839,7 +1878,7 @@ def main() -> None:
             if args.v4_prompt:
                 user_prompt = build_v4_user_prompt(
                     rec, part_secs, few_shots, field_spec, eco_category_map_str,
-                    max_total_chars=args.budget_chars,
+                    max_total_chars=effective_budget,
                     full_text=(args.full_text or args.raw_fulltext),
                     level_fold=args.level_fold,
                     pair_german=args.german_pairing_names,

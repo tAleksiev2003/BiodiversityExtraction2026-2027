@@ -404,7 +404,10 @@ def compute_tfidf_oof_and_dev(
 
 
 def load_available_encoders(
-    field: str, train_ids: list[str], dev_ids: list[str]
+    field: str,
+    train_ids: list[str],
+    dev_ids: list[str],
+    override_dev_npz_dir: Path | None = None,
 ) -> tuple[list[str], dict[str, str], dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]]]:
     """Loads all finished encoder .npz files for a field, aligned to train_ids & dev_ids."""
     loaded: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
@@ -415,7 +418,10 @@ def load_available_encoders(
         npzs = list(d.glob("*_dev_scores.npz"))
         if not npzs:
             continue
-        npz = np.load(npzs[0], allow_pickle=True)
+        npz_path = npzs[0]
+        if override_dev_npz_dir is not None and (override_dev_npz_dir / npz_path.name).exists():
+            npz_path = override_dev_npz_dir / npz_path.name
+        npz = np.load(npz_path, allow_pickle=True)
         if "oof" not in npz or "dev_scores" not in npz:
             continue
         labels = list(HABITAT_LABELS) if field == "habitat" else [str(x) for x in npz["labels"]]
@@ -581,7 +587,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Zero-LLM 5-fold Train-OOF Meta-Stacker & Taxon Lexicon Scanner.")
     parser.add_argument("--save-winner", action="store_true", help="Save best Zero-LLM Meta-Stacker as reproducible run")
     parser.add_argument("--export-lexicon", action="store_true", default=True, help="Export Dev-100 lexicon candidates JSON")
+    parser.add_argument("--override-dev-npz-dir", default=None, help="Optional dir with fresh *_dev_scores.npz (e.g. quality-fallback)")
+    parser.add_argument("--out-model-id", default=None, help="Optional custom model_id when saving winner")
     args = parser.parse_args()
+    override_dir = Path(args.override_dev_npz_dir) if args.override_dev_npz_dir else None
 
     t0 = time.time()
     train_gold = load_jsonl_by_id(REPO_ROOT / "data/gold/train.jsonl")
@@ -623,7 +632,7 @@ def main() -> None:
     fields = ["habitat", "biodiversity_level", "ecosystem_type", "species_group"]
     field_data: dict[str, dict[str, Any]] = {}
     for f in fields:
-        lbls, t2c, encs = load_available_encoders(f, train_ids, dev_ids)
+        lbls, t2c, encs = load_available_encoders(f, train_ids, dev_ids, override_dev_npz_dir=override_dir)
         Y_tr = paper_label_matrix(train_gold, train_ids, f, lbls)
         tf_oof, tf_dev, knn_oof, knn_dev = compute_tfidf_oof_and_dev(tr_texts, de_texts, Y_tr, folds)
         print(f"Field={f:18s} | labels={len(lbls):2d} | encoders={list(encs.keys())}", flush=True)
@@ -702,7 +711,7 @@ def main() -> None:
     print(f"\nBest Zero-LLM Stacker: {best_name} (C1={best_c1:.4f}) in {time.time() - t0:.1f}s", flush=True)
     if args.save_winner and best_records is not None:
         enc_tags = sorted({k for f in fields for k in field_data[f]["encs"].keys()})
-        model_id = "c1_zero_llm_oof_meta_stacker" if len(enc_tags) == 1 else "c1_zero_llm_multismall_oof_stacker"
+        model_id = args.out_model_id or ("c1_zero_llm_oof_meta_stacker" if len(enc_tags) == 1 else "c1_zero_llm_multismall_oof_stacker")
         best_metrics = evaluate_predictions(dev_gold, best_records, filter_ids=dev_set)
         out_dir = save_reproducible_run(
             model_id=model_id,

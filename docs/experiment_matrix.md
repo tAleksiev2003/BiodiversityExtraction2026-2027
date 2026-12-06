@@ -132,13 +132,15 @@ run with all 9 per-field F1 scores. Table 2 lists every run across all architect
 
 | # | Model | Category | C1 | C1+C2b | Micro | Runtime | Seed | Run dir (`outputs/`) |
 |---:|---|---|---:|---:|---:|---:|---|---|
-| 1 | ds41_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm | Other | **0.6882** | 0.5233 | 0.5307 | 0s | 42 | `architectures/ds41_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm` |
-| 2 | ds41_1call_phase8_crossarch_oof16_lvlunion | Other | **0.6764** | 0.5168 | 0.5236 | 0s | 42 | `architectures/ds41_1call_phase8_crossarch_oof16_lvlunion` |
-| 3 | qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm | Other | **0.6738** | 0.5612 | 0.5089 | 0s | 42 | `architectures/qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm` |
-| 4 | qwen27b_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm | Other | **0.6738** | 0.5612 | 0.5086 | 0s | 42 | `architectures/qwen27b_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm` |
-| 5 | c1_oof_meta_plus_qwen27b_taxa_hier_ecoterm | Other | **0.6732** | 0.4221 | 0.4809 | 0s | 42 | `architectures/c1_oof_meta_plus_qwen27b_taxa_hier_ecoterm` |
-| 6 | ds41_lvlsys2_post_oofmeta_hab_ds_hier_ecoterm | Other | **0.6726** | 0.5140 | 0.5238 | 0s | 42 | `architectures/ds41_lvlsys2_post_oofmeta_hab_ds_hier_ecoterm` |
-| 7 | ds41_1call_lvlsys2_post_oof12_habeco | Other | **0.6718** | 0.5136 | 0.5215 | 0s | 42 | `architectures/ds41_1call_lvlsys2_post_oof12_habeco` |
+| 1 | ds41_phase9_qfallback_svcgate_mbhmt90k_sc3of3_ecoterm | Other | **0.7013** | 0.5518 | 0.5533 | 12s | 42 | `architectures/ds41_phase9_qfallback_svcgate_mbhmt90k_sc3of3_ecoterm` |
+| 2 | ds41_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm | Other | **0.6882** | 0.5233 | 0.5307 | 0s | 42 | `architectures/ds41_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm` |
+| 3 | ds41_1call_phase8_crossarch_oof16_lvlunion | Other | **0.6764** | 0.5168 | 0.5236 | 0s | 42 | `architectures/ds41_1call_phase8_crossarch_oof16_lvlunion` |
+| 4 | qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm | Other | **0.6738** | 0.5612 | 0.5089 | 0s | 42 | `architectures/qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm` |
+| 5 | qwen27b_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm | Other | **0.6738** | 0.5612 | 0.5086 | 0s | 42 | `architectures/qwen27b_phase8_crossarch_hab_lvlunion_sc3of3_ecoterm` |
+| 6 | c1_oof_meta_plus_qwen27b_taxa_hier_ecoterm | Other | **0.6732** | 0.4221 | 0.4809 | 0s | 42 | `architectures/c1_oof_meta_plus_qwen27b_taxa_hier_ecoterm` |
+| 7 | ds41_lvlsys2_post_oofmeta_hab_ds_hier_ecoterm | Other | **0.6726** | 0.5140 | 0.5238 | 0s | 42 | `architectures/ds41_lvlsys2_post_oofmeta_hab_ds_hier_ecoterm` |
+| 8 | ds41_1call_lvlsys2_post_oof12_habeco | Other | **0.6718** | 0.5136 | 0.5215 | 0s | 42 | `architectures/ds41_1call_lvlsys2_post_oof12_habeco` |
+| 9 | c1_zero_llm_multismall_oof_stacker_qfallback | Other | **0.6635** | 0.3686 | 0.4357 | 665s | 42 | `architectures/c1_zero_llm_multismall_oof_stacker_qfallback` |
 | 8 | ds41_lvlsys2_post_oofmeta_hab | Other | **0.6626** | 0.5085 | 0.5193 | 14s | 42 | `architectures/ds41_lvlsys2_post_oofmeta_hab` |
 | 9 | qwen27b_1call_lvlsys2_post_oof12_habeco | Other | **0.6602** | 0.5536 | 0.5023 | 0s | 42 | `architectures/qwen27b_1call_lvlsys2_post_oof12_habeco` |
 | 10 | SAIA / DeepSeek-4.1 | Architecture 3 (RAG sections) | **0.6590** | 0.5065 | 0.5182 | 0s | 42 | `architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2_ectl_tgm_habv3dpt_r2d` |

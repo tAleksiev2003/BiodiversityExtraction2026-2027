@@ -49,6 +49,7 @@ import json
 import os
 import platform
 import random
+import re
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -133,6 +134,35 @@ def load_jsonl(path: Path) -> dict[str, dict[str, Any]]:
     return data
 
 
+def single_char_ratio(text: str, sample_chars: int = 15000) -> float:
+    """Fraction of whitespace-separated tokens that are single alphabetic characters (detects broken OCR kerning)."""
+    toks = text[:sample_chars].split()
+    if not toks:
+        return 0.0
+    return sum(1 for t in toks if len(t) == 1 and t.isalpha()) / len(toks)
+
+
+def dekernel_ocr(text: str) -> str:
+    """Deterministic OCR de-kerning for letter-spaced PDFs (e.g., 'D a s  W is s e n' -> 'Das Wissen')."""
+    out_lines: list[str] = []
+    for line in text.splitlines():
+        toks = line.split()
+        if len(toks) >= 6 and (sum(1 for t in toks if len(t) == 1 and t.isalpha()) / len(toks)) > 0.15:
+            if "  " in line:
+                words = [re.sub(r"\s+", "", w) for w in re.split(r" {2,}", line.strip())]
+                line = " ".join(w for w in words if w)
+            else:
+                line = re.sub(
+                    r"\b(?:[A-Za-zÄÖÜäöüß] ){2,}[A-Za-zÄÖÜäöüß]\b",
+                    lambda m: m.group(0).replace(" ", ""),
+                    line,
+                )
+        out_lines.append(line)
+    res = "\n".join(out_lines)
+    res = re.sub(r"([A-Za-zÄÖÜäöüß])-\s+([a-zäöüß])", r"\1\2", res)
+    return res
+
+
 def load_routed_texts(
     data_root: Path,
     gold: dict[str, dict[str, Any]],
@@ -140,8 +170,16 @@ def load_routed_texts(
     route: str,
     max_chars: int,
     is_train: bool,
+    quality_fallback: bool = False,
+    min_content_chars: int = 1200,
+    max_single_char_ratio: float = 0.12,
 ) -> tuple[list[str], dict[str, str]]:
-    """Loads routed text per paper and prepends compact metadata header (bibtex_type + title)."""
+    """Loads routed text per paper and prepends compact metadata header (bibtex_type + title).
+
+    When `quality_fallback=True`, rejects cover-page-only / empty parser outputs (< `min_content_chars`)
+    and OCR-kerning-corrupted outputs (`single_char_ratio > max_single_char_ratio`) in favor of cleaner
+    fallback parsers (e.g. Marker OCR / full text), and applies `dekernel_ocr` if all candidates are spaced.
+    """
     dir_list = TRAIN_DIRS[route] if is_train else DEV_FALLBACK_DIRS[route]
     texts: list[str] = []
     sources: dict[str, str] = {}
@@ -151,11 +189,28 @@ def load_routed_texts(
         title = str(rec.get("bibtex_title") or "").strip()[:240]
         header = f"[bibtex_type: {btype}] {title}\n"
         found = None
+        candidates: list[tuple[str, str, float]] = []
         for dir_spec, suffixes in dir_list:
             hit = read_paper_text(data_root / dir_spec, zid, suffixes)
-            if hit:
-                found = (hit[:max_chars], Path(dir_spec).name)
+            if not hit:
+                continue
+            src_name = Path(dir_spec).name
+            if not quality_fallback:
+                found = (hit[:max_chars], src_name)
                 break
+            scr = single_char_ratio(hit)
+            if len(hit) >= min_content_chars and scr <= max_single_char_ratio:
+                found = (hit[:max_chars], src_name)
+                break
+            candidates.append((hit, src_name, scr))
+        if found is None and candidates:
+            # Prefer candidates meeting min_content_chars, then lowest OCR single_char_ratio, then longest text
+            candidates.sort(key=lambda c: (len(c[0]) >= min_content_chars, -c[2], len(c[0])), reverse=True)
+            best_hit, best_src, best_scr = candidates[0]
+            if best_scr > max_single_char_ratio:
+                best_hit = dekernel_ocr(best_hit)
+                best_src = f"{best_src}+dekernel"
+            found = (best_hit[:max_chars], best_src)
         if found is None:
             abstract = str(rec.get("bibtex_abstractNote") or "").strip()
             texts.append((header + abstract)[:max_chars])
