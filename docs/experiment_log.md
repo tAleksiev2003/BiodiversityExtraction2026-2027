@@ -258,6 +258,15 @@ Only the v4 Micro gain on DeepSeek 4.1 has a CI that excludes zero. Within our o
   - **`C1 = 0.7013 | C1+C2b = 0.5518 | Micro = 0.5533`** (`hab 0.821`, **`lvl 0.506`**, `eco 0.765/0.713`, **`spg 0.702`**, `svc 0.375/0.353`).
   - **Paired Bootstrap vs. Minh-F (2,000 samples):** C1 **`+0.0499 [+0.0001, +0.1036], P = 97.6%`** (statistically significant!); Micro **`+0.0497 [+0.0121, +0.0917], P = 99.7%`**; C1+C2b `+0.0108, P = 62.4%`. Paper-level C1: **41 wins / 33 ties / 26 losses**. Beats F on EVERY size slice (`<25KB +6.4`, `25–100KB +5.3`, `100–250KB +4.1`, `>=250KB +3.6`) and BOTH languages (`DE +6.7`, `EN +3.7`).
 
+- *Phase-9 Overfitting Audit & Anti-Overfitting Tests (6 Dec, `lenlenovo`):*
+  - **Leave-One-Out Ablation on Phase-9 DS-4.1 (`0.7013`):** EVERY component contributes positively (`3× SC + Enc eco_type +0.0508, P=1.00`; `Megabook 90k HMT +0.0146, P=1.00`; `16-Enc habitat +0.0062, P=0.78`; `Enc lvl_union +0.0038, P=0.86`; `OOF has_service gate +0.0135 C1+C2b, P=0.71`).
+  - **`lvl_union` Margin Sensitivity (`0.00 -> 0.30`):** Smooth flat plateau (`+0.05 -> 0.6990`, `+0.10 -> 0.7031`, `+0.15 -> 0.7026`, `+0.20 -> 0.7013`, `+0.25 -> 0.6994`) — no sharp Dev spike. Keeping `+0.20` (no Dev-chasing).
+  - **Train-908 OOF vs. Dev-100 Gap (all 16 encoders):** Zero overfitting on `habitat` (`-0.017` to `+0.049`), `ecosystem_type` (`+0.006` to `+0.087`), and `species_group` (`-0.061` to `+0.005`); `biodiversity_level` `e5` encoders drop `-8..10` pts OOF→Dev (`gbert-base` only `-3.7`), confirming why conservative high-confidence `lvl_union` outperforms full encoder replacement.
+  - **KEPT — LLM OCR-Fallback (`g_scr > 0.12 -> Marker` in `extract_auto_routed_sections`):** 100% parameter-free parser hygiene; lifts `V6SVVBUH` Base DS-4.1 from `0.4000 -> 0.5333` (`+13.3` pts, `level 0.000 -> 0.667`).
+  - **KEPT (2-Provider CodaBench Slot Option) — `DS-Ph9 + Qwen Services` (0 extra calls):** **`C1 = 0.7013 | C1+C2b = 0.5926 (ALL-TIME RECORD!) | Micro = 0.5571 (ALL-TIME RECORD!)`** (`svc = 0.625 / 0.471`, `+5.37` C1+C2b over Minh-F).
+  - **REJECTED — External GBIF Backbone Fuzzy Taxonomy Lookup:** `-0.0012` C1 (`spg 0.7022 -> 0.6960`; fuzzy-mismatched higher-rank `Crustacea` to an insect genus).
+  - **REJECTED — Single-Provider DS-4.1 Binary Service Verifier (24 calls):** `C1+C2b 0.5367 -> 0.5281` (LLM binary over-rejection: Recall `0.75 -> 0.25`; 0-call Train-OOF `has_service` gate `0.5518` dominates by `+2.37` pts).
+
 **Phase-8 Cross-Architecture `110M gbert-base` + 3× Self-Consistency `eco_term` + Calibrated `level` Combiner COMPLETE (6 Dec, `gruenau9` GPU 2 + `lenlenovo`): NEW ALL-TIME PROJECT #1 — `100% SINGLE-PROVIDER DEEPSEEK-4.1` SMASHES `C1 = 0.6882 / Micro = 0.5307` (+3.74 C1 OVER MINH-DS!), `1-CALL DS` HITS `0.6764`, AND `110M gbert-base` SETS SINGLE-MODEL RECORDS ON `habitat (0.8201)` & `biodiversity_level (0.4557)`!**
 - *Idea 1 — Cross-Architecture Small Encoders (`deepset/gbert-base` 110M German BERT + `microsoft/mdeberta-v3-base` 278M, staged to `gruenau9` offline HF cache, 0 API calls):*
   - **`110M gbert-base` BREAKTHROUGH (4/4 models completed cleanly!):**

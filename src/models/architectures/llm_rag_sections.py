@@ -859,7 +859,9 @@ def extract_auto_routed_sections(
         g_divs = len(grobid_secs)
         g_len = sum(len(s["text"]) for s in grobid_secs)
 
-    if g_divs <= 3 or (g_len / max(1, py_len)) < 0.65:
+    g_sample = " ".join(s["text"] for s in grobid_secs)[:15000].split()
+    g_scr = sum(1 for t in g_sample if len(t) == 1 and t.isalpha()) / max(len(g_sample), 1)
+    if g_divs <= 3 or (g_len / max(1, py_len)) < 0.65 or g_scr > 0.12:
         marker_secs = extract_marker_sections(zot_id, rec, pdf_dir)
         if marker_secs:
             return marker_secs
