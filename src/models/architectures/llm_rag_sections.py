@@ -1252,6 +1252,62 @@ def format_v4_examples(few_shot_examples: list[dict[str, Any]], max_taxa: int = 
     return "\n\n".join(blocks)
 
 
+# Habitat keyword sets for the evidence appendix (synonym coverage DE+EN).
+HABITAT_KEYWORDS = {
+    "Agrar- und Offenland": [r"agrar", r"landwirtschaft", r"acker", r"feld", r"wiese", r"weide",
+                             r"grünland", r"offenland", r"farmland", r"agricultur", r"meadow",
+                             r"pasture", r"arable", r"heath"],
+    "Binnengewässer und Auen": [r"binnengew", r"fluss", r"fließgew", r"\bsee\b", r"\bseen\b",
+                                r"bach", r"teich", r"\baue\b", r"floodplain", r"river", r"stream",
+                                r"lake", r"pond", r"freshwater"],
+    "Boden": [r"\bboden", r"soil", r"humus", r"erdreich", r"sediment", r"bodenprofil"],
+    "Küsten und Küstengewässer": [r"küst", r"coast", r"nordsee", r"ostsee", r"watt", r"salzwiese",
+                                  r"meer", r"brackwasser", r"estuar", r"tide"],
+    "Urbane Räume": [r"urban", r"stadt", r"städt", r"siedlung", r"garten", r"park", r"city",
+                     r"cities", r"town"],
+    "Wald": [r"wald", r"forst", r"forest", r"woodland", r"gehölz", r"baum", r"tree"],
+}
+
+
+def build_habitat_evidence_appendix(sections: list[dict[str, Any]], max_windows: int = 3,
+                                    window: int = 250) -> str:
+    """Deterministic habitat evidence appendix: for each of the six habitat values,
+    collect up to max_windows excerpts (±window chars) around keyword hits in the FULL
+    section texts (not budgeted), so the convention question can be answered with
+    evidence that the 16k budget may have cut."""
+    full = "\n\n".join(s["text"] for s in sections)
+    seen = set()
+    blocks = []
+    for hab, pats in HABITAT_KEYWORDS.items():
+        excerpts = []
+        for pat in pats:
+            for m in re.finditer(pat, full, re.I):
+                start, end = max(0, m.start() - window), min(len(full), m.end() + window)
+                key = (start // 400)  # dedupe overlapping windows coarsely
+                if key in seen:
+                    continue
+                seen.add(key)
+                excerpt = " ".join(full[start:end].split())
+                if excerpt and excerpt not in excerpts:
+                    excerpts.append(excerpt)
+                if len(excerpts) >= max_windows:
+                    break
+            if len(excerpts) >= max_windows:
+                break
+        if excerpts:
+            blocks.append(f"- {hab}: " + " || ".join(excerpts))
+    if not blocks:
+        return ""
+    return (
+        "## Habitat mentions found in the DOCUMENT (evidence appendix)\n"
+        "R17 The database annotates EVERY habitat the document covers. An explicit mention "
+        "in the introduction, study area, or methods IS sufficient evidence for a habitat "
+        "label - the R3 main-subject restriction does NOT apply to habitat. Below are keyword "
+        "excerpts found anywhere in the document; decide from them which habitat values the "
+        "document covers.\n" + "\n".join(blocks) + "\n\n"
+    )
+
+
 HABITAT_DEFINITIONS = {
     "Agrar- und Offenland": "farmland, meadows, pastures, fields, heathland, open countryside",
     "Binnengewässer und Auen": "lakes, rivers, streams, ponds, floodplains, inland shore zones",
@@ -1277,6 +1333,7 @@ def build_v4_user_prompt(
     doc_type_scale: bool = False,
     habitat_all: bool = False,
     habitat_per_label: bool = False,
+    habitat_appendix: bool = False,
     index_enums: bool = False,
     taxa_group_rules: bool = False,
     level_systematics: bool = False,
@@ -1553,6 +1610,8 @@ def build_v4_user_prompt(
             "woody; the habitat label may still be \"Binnengewässer und Auen\".\n"
         )
 
+    hab_appendix = build_habitat_evidence_appendix(sections) if habitat_appendix else ""
+
     return (
         f"## Task\nRead the text below ({target_meta}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
@@ -1564,6 +1623,7 @@ def build_v4_user_prompt(
         f"5. ecosystem_service (choose 0..n pairs; term is optional):\n"
         f"   category: {srv_cats}\n"
         f"   term: {srv_terms}\n\n"
+        f"{hab_appendix}"
         "## Hard rules\n"
         "R1 Allowed values only: copy values character by character.\n"
         "R2 No label without evidence: every label needs a verbatim \"quote\" (3 to 60 words from the text below, no \"...\").\n"
@@ -1657,6 +1717,7 @@ def main() -> None:
     parser.add_argument("--part-chars", type=int, default=80000, help="Full-text mode: character budget per part call (lower it for small-context models, e.g. 4000 for EuroLLM)")
     parser.add_argument("--habitat-all", action="store_true", help="R4 wording: list every habitat instead of anchoring on 'usually 1' (habitat recall OFAT)")
     parser.add_argument("--habitat-per-label", action="store_true", help="Main prompt: independent per-habitat verdicts (default-NO, quote-evidenced YES) instead of choose-0..n")
+    parser.add_argument("--habitat-appendix", action="store_true", help="Evidence appendix: keyword excerpts for all 6 habitats from the FULL text + R17 database convention rule")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1797,6 +1858,7 @@ def main() -> None:
         "_dtsc" if args.doc_type_scale else "",
         "_haball" if args.habitat_all else "",
         "_habpl" if args.habitat_per_label else "",
+        "_habapp" if args.habitat_appendix else "",
         "_idx" if args.index_enums else "",
         "_dtknn" if args.doctype_knn else "",
         "_tgrp" if args.taxa_group_rules else "",
@@ -1927,6 +1989,7 @@ def main() -> None:
                     doc_type_scale=args.doc_type_scale,
                     habitat_all=args.habitat_all,
                     habitat_per_label=args.habitat_per_label,
+                    habitat_appendix=args.habitat_appendix,
                     index_enums=args.index_enums,
                     taxa_group_rules=args.taxa_group_rules,
                     level_systematics=args.level_systematics,
