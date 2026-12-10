@@ -54,7 +54,7 @@ def main() -> None:
     results = {}
     for name, path in SYSTEMS.items():
         preds = load_jsonl_by_key(Path(path))
-        cands, refs, pair_index = [], [], []  # greedy best-match pairs per (paper, gold item)
+        cands, refs = [], []  # flat (candidate, reference) pairs, built in paper order
         paper_means = []
         for z in gold_papers:
             g_items = gold[z]
@@ -62,16 +62,15 @@ def main() -> None:
             if not p_items:
                 paper_means.append(0.0)
                 continue
-            per_ref_scores = []
             for ref in g_items:
                 cands.extend(p_items)
                 refs.extend([ref] * len(p_items))
-                pair_index.append((z, len(cands) - len(p_items), len(cands)))
-                per_ref_scores.append(None)  # filled after scoring
             # store refs/cands and resolve means after one batched score call
             paper_means.append((g_items, p_items))
         if not cands:
-            results[name] = {"mean_f1": 0.0, "n_papers": resolved_papers}
+            # No predicted items at all: every gold paper contributes 0.0
+            # (exact-match semantics would also be 0; field is simply not emitted).
+            results[name] = {"mean_f1": 0.0, "n_papers": len(gold_papers)}
             print(f"{name:22s} emits no biodiversity_variable -> BERTScore n/a (0.0)")
             continue
         # one big batched BERTScore call over all candidate/ref pairs
