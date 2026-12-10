@@ -1283,6 +1283,8 @@ def build_v4_user_prompt(
     level_systematics_v2: bool = False,
     eco_type_systematics: bool = False,
     eco_term_candidates: list[tuple[str, str, float]] | None = None,
+    level_composition_rule: bool = False,
+    floodplain_rule: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1521,6 +1523,36 @@ def build_v4_user_prompt(
             f"{cand_lines}\n"
         )
 
+    # R15 (OFAT --level-composition-rule): the Dev-100 failure analysis shows
+    # "Zusammensetzung der Artengemeinschaft" is the single biggest FP motor in
+    # biodiversity_level (24 FP vs 17 TP, precision 0.41) because the model
+    # sprays it onto any paper that mentions biodiversity in general. The rule
+    # asks for concrete abundance/assemblage comparison data instead.
+    r15 = ""
+    if level_composition_rule:
+        r15 = (
+            "R15 Composition rule: emit \"Zusammensetzung der Artengemeinschaft\" ONLY when the paper "
+            "shows abundance- or community-comparison data (community composition, assemblages, "
+            "abundance/biomass comparisons across sites, treatments or time, species-by-site tables). "
+            "General biodiversity statements, diversity goals, or a list of species without comparison "
+            "are NOT enough - in that case use Artenvielfalt only, or no level at all.\n"
+        )
+
+    # R16 (OFAT --floodplain-rule): the Train/Dev audit shows floodplain (Auen)
+    # studies are systematically annotated as ecosystem_type category II
+    # (Fließende Gewässer), never as forest - even when the study site is a
+    # floodplain forest (evidence: audit papers 3LGPK6BL, 6BKNRKUA).
+    r16 = ""
+    if floodplain_rule:
+        r16 = (
+            "R16 Floodplain rule: studies of floodplains or floodplain forests (Auen, Auenwald, "
+            "Flussauen, riparian/floodplain forest, periodic inundation) are annotated in the database "
+            "as ecosystem_type category \"II Biotoptypengruppen der Binnengewässer\" with the term "
+            "\"Fließende Gewässer\" - NOT as forest/\"Wald\" and NOT under category III. When the "
+            "study site is a floodplain, choose II / Fließende Gewässer even if the vegetation is "
+            "woody; the habitat label may still be \"Binnengewässer und Auen\".\n"
+        )
+
     return (
         f"## Task\nRead the text below ({target_meta}) and fill the record described in \"Fields\". "
         "Work through the reasoning steps first, then give the record.\n\n"
@@ -1546,6 +1578,8 @@ def build_v4_user_prompt(
         f"{r12}"
         f"{r13}"
         f"{r14}"
+        f"{r15}"
+        f"{r16}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1639,6 +1673,8 @@ def main() -> None:
     parser.add_argument("--level-systematics", action="store_true", help="Expose target bibtex_type + R13 train-derived biodiversity_level systematics in v4 prompt")
     parser.add_argument("--level-systematics-v2", action="store_true", help="Calibrated R13b: target bibtex_type + co-occurrence-preserving biodiversity_level systematics")
     parser.add_argument("--eco-type-systematics", action="store_true", help="Expose target bibtex_type + R14 train-derived ecosystem_type systematics in v4 prompt")
+    parser.add_argument("--level-composition-rule", action="store_true", help="R15: emit 'Zusammensetzung der Artengemeinschaft' only when abundance/community-comparison data is shown (level precision OFAT)")
+    parser.add_argument("--floodplain-rule", action="store_true", help="R16: floodplain/Auen studies -> ecosystem_type II / Fließende Gewässer, never forest (train-gold convention OFAT)")
     parser.add_argument("--eco-term-menu", action="store_true", help="Inject Train-908 TF-IDF Top-8 likely ecosystem_type term candidates into v4 prompt")
     parser.add_argument("--sparse-level-doctype-gate", action="store_true", help="Drop biodiversity_level on Train-908 >=80%%-empty bibtex_types (book/incollection/misc; R2d)")
     parser.add_argument("--habitat-detector-preds", default=None, help="Optional JSONL path of a trained habitat detector (e.g. hab_v3d_ptuned) to union into habitat")
@@ -1768,6 +1804,8 @@ def main() -> None:
         "_lvlsys" if args.level_systematics else "",
         "_lvlsys2" if args.level_systematics_v2 else "",
         "_ecosys" if args.eco_type_systematics else "",
+        "_lcomp" if args.level_composition_rule else "",
+        "_flood" if args.floodplain_rule else "",
         "_ecomenu" if args.eco_term_menu else "",
         "_r2d" if args.sparse_level_doctype_gate else "",
         "_habdet" if args.habitat_detector_preds else "",
@@ -1895,6 +1933,8 @@ def main() -> None:
                     level_systematics_v2=args.level_systematics_v2,
                     eco_type_systematics=args.eco_type_systematics,
                     eco_term_candidates=eco_term_candidates,
+                    level_composition_rule=args.level_composition_rule,
+                    floodplain_rule=args.floodplain_rule,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -2056,6 +2096,8 @@ def main() -> None:
                 "level_systematics": args.level_systematics,
                 "level_systematics_v2": args.level_systematics_v2,
                 "eco_type_systematics": args.eco_type_systematics,
+                "level_composition_rule": args.level_composition_rule,
+                "floodplain_rule": args.floodplain_rule,
                 "eco_term_menu": args.eco_term_menu,
                 "sparse_level_doctype_gate": args.sparse_level_doctype_gate,
                 "habitat_detector_preds": args.habitat_detector_preds,
