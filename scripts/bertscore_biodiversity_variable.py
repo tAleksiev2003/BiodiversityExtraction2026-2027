@@ -71,7 +71,7 @@ def main() -> None:
             # store refs/cands and resolve means after one batched score call
             paper_means.append((g_items, p_items))
         if not cands:
-            results[name] = {"mean_f1": 0.0, "n_papers": len(resolved_papers)}
+            results[name] = {"mean_f1": 0.0, "n_papers": resolved_papers}
             print(f"{name:22s} emits no biodiversity_variable -> BERTScore n/a (0.0)")
             continue
         # one big batched BERTScore call over all candidate/ref pairs
