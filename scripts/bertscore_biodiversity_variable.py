@@ -71,8 +71,8 @@ def main() -> None:
             # store refs/cands and resolve means after one batched score call
             paper_means.append((g_items, p_items))
         # one big batched BERTScore call over all candidate/ref pairs
-        P, R, F1 = bert_score.score(cands, refs, model_type=MODEL, verbose=False,
-                                    device="cpu", batch_size=64)
+        P, R, F1 = bert_score(cands, refs, model_type=MODEL, verbose=False,
+                              device="cpu", batch_size=64)
         f1 = F1.tolist()
         # resolve per-paper means using pair_index
         resolved = []
