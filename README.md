@@ -857,6 +857,15 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
     needs the calibrated decision layer (milestone-2). Script: `scripts/supervised_baseline.py`.
 4g. **Document-regime classifier + per-regime abstention (external review, after 4f):** learned
     version of the doc-type idea, thresholds from train gold per regime (never dev-tuned).
+4k. **Ideen-Queue vom 9/10 Dez (alle eingereiht, Ausführung gestaffelt):** 6 Ideen, #6 (Coverage-1000)
+    vom Nutzer gestrichen (Coverage hebt einen F1-Mittelwert nicht). **Offline/GPU (Agenten laufen):**
+    (#1) Level-Kalibrierte Confidence aus den Phase-9-Encoder-NPZ-Scores; (#5) BERTScore/e5-guided
+    Namens-Normalisierer (difflib-Nachfolger); (#2) e5-Detektoren für eco_cat + sp_group mit
+    Flagship-Union-Test; (#7) large-Encoder im Stacker (Erwartung: wenig bei 908 Beispielen — dokumentiert).
+    **Nacht-Fenster (SAIA, nach den laufenden Agenten):** (#3) Minhs neighbour-based service rule
+    (seit 27. Nov ungetestet in unserer Pipeline); (#4) Disagreement-Arbiter-Ensemble (DS-Flagship vs
+    Qwen-open-weights, Schiedsrichter-Call nur bei ~20-40 Konflikt-Papern). Ziel: die ~2.8 Punkte
+    zu Group 9 (0.7291) schließen — alles train-only, kein Dev-Sweep.
 4j. **eco_type improvement stack (TESTED 4 Dec, both providers):**
     (1) **Term candidate-menu prompting (`--eco-term-menu` / `_ecomenu`, DONE 4 Dec — ADOPTED candidate for DS, REJECTED for Qwen):** Train-908 `char_wb` (3–5) TF-IDF Top-8 `(category, term)` shortlist (84.9% recall): on DeepSeek lifts raw `C1 0.6102 -> 0.6136`, `Micro 0.5162`, and with zero-API post-stack hits **`C1 0.6549 | C1+C2b 0.5147 | Micro 0.5378` (all-time project Micro-F1 record!)**; rejected on Qwen (`0.5846` raw / `0.5972` post);
     (2) **Index decoding (`--index-enums`, Phase B)** — **TESTED on BOTH providers (2 Dec): NOT ADOPTED for C1** (`0.6053` Qwen / `0.6036` DS);
