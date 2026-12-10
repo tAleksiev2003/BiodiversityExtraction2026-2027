@@ -628,3 +628,33 @@ are semantic neighbours (Cyanophyceae -> Cyanobacteria, *Spartina patens* -> *S.
 documented genus reduction (*Microtus arvalis* -> *Microtus*). `Oryza sativa` -> `Oryza` is unreachable
 because the Train glossary has no bare *Oryza*. Artifacts: `outputs/codabench_submissions/g10_7_*`,
 `outputs/name_normalizer_e5/rank_aware_*`, `outputs/habitat_detectors/soil_trigger_*`.
+
+### 7. Breadth gate + journal priors + self-consistency night runner (2026-12-10)
+
+Follow-up to section 6, attacking the two remaining error classes of the failure report
+(`outputs/failure_analysis_best_pipeline.md`): **breadth documents** (gold = 5-6 habitats / 6-7
+levels, the flagship emits 1-2) and **convention / metadata patterns**. Runs are 0-API-call
+offline experiments on the fixed Dev-100 split; all scripts live in `scripts/`.
+
+| Idea | What it does | Measured effect (Dev-100) | Verdict |
+|---|---|---|---|
+| A. Breadth gate + recall mode | Train-gold gate (breadth = >=3 gold habitats or >=3 gold levels, 83/908 positives): TF-IDF (word+char) + LogReg on length / enum-mention / title-cue / bibtex_type features, 5-fold OOF threshold chosen for gate precision >= 0.60 (thr 0.76; OOF P 0.632 / R 0.145). When the gate fires and a field has < 3 labels, every enum the text mentions is added (cap 6) | flagship **C1 0.7013 -> 0.7090 (+0.0077)**, habitat P 0.830 -> 0.803 (limit 0.75), habitat R 0.812 -> 0.855, level F1 0.5063 -> 0.5371; fusion C1+C2b 0.5801 -> **0.5843**; dev gate P 0.400 / R 0.286 (2 of 7 breadth papers recovered, 3 false fires) | **adopted as a candidate post-process** for the next submission; gate itself is weak (recall-mode fixes 2 breadth papers: `2P53UVJA`, `46RX4AEN`) |
+| A'. Breadth definition >= 2 | Same pipeline, gate trained on the looser ">=2 labels" definition (295/908 positives) | C1 0.7013 -> 0.6893 (**-0.0120**), habitat P 0.686 — over-emission on normal papers | **rejected** — the conservative definition is the right one |
+| B. Journal / decade / doctype priors | Rules mined on train gold only (support >= 15, empty rate >= 0.90): `misc`, `techreport`, "marine ecology progress series", 1990s -> clear `ecosystem_service`; applied once to Dev | **C1 +0.0000** (criterion >= +0.005 not met); C1+C2b 0.5518 -> 0.5630 (flagship), 0.5801 -> 0.5919 (fusion); only the `techreport` rule moves anything (+0.0112 C2b) | **rejected for C1** (the existing doc-type/service gate already covers it); C2b gain noted |
+| C. Self-consistency (night run) | Seed control added (`LLM_SAMPLING_SEED`, `--sampling-seed`, `--run-tag`), majority-vote script (>=2/3 per label) and `scripts/night_selfconsistency.sh`: 3 DeepSeek-4.1 runs (seeds 42/43/44, T=0.7, 300 calls) at **2026-12-11 01:30 UTC**, vote substituted into flagship + fusion | armed on lenlenovo (PID 865603); results land in `outputs/selfconsistency/` | **pending** (night run) |
+
+Key notes: (1) B could not use a real journal field — gold has none, so the outlet is a
+first-page-header proxy (10 outlets, coverage 5.3% train / 4.0% dev); the honest variance
+analysis still shows the strongest metadata signal is `bibtex_type` (services empty in 100% of
+`misc` and 94% of `techreport`), not the journal. (2) A's gate is low-recall by construction
+(precision-first): on Dev it fires on 5 papers and its gain comes from recovering the two
+breadth papers plus level additions on two multi-label papers — the threshold sensitivity line
+in the report (C1 0.682-0.715 for thr 0.50-0.90) shows how much of that is threshold choice, so
+the OOF-selected 0.76 is the only number claimed. (3) C needs temperature > 0: at the production
+default T=0.0 with a fixed seed the three runs would be identical (greedy decoding), so the vote
+samples at T=0.7 and the run records `sampling_seed` in `run_info.json`.
+
+Artifacts: `outputs/breadth_gate/` (report, metrics, gate scores, per-paper records, post-processed
+predictions), `outputs/breadth_gate_def2/` (rejected definition), `outputs/journal_year_priors/`
+(report, per-journal variance tables, mined rules, per-paper records), `outputs/selfconsistency/`
+(night log now; report/metrics after the 01:30 UTC run).

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -1742,11 +1743,30 @@ def main() -> None:
     parser.add_argument("--megabook-hmt-chars", type=int, default=0, help="If >0, documents >= --megabook-min-bytes use Head+Mid+Tail full-text sampling of this total char budget")
     parser.add_argument("--megabook-min-bytes", type=int, default=250000, help="Byte threshold for triggering adaptive Megabook Head+Mid+Tail context (default 250000)")
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument(
+        "--sampling-seed",
+        type=int,
+        default=42,
+        help="Decoding seed for providers that expose it (SAIA). The self-consistency "
+        "night runner uses 42/43/44 to draw three independent samples; non-default seeds "
+        "are appended to the run id so their predictions never overwrite the seed-42 run.",
+    )
+    parser.add_argument(
+        "--run-tag",
+        default="",
+        help="Optional tag appended to the run id / output directory. Used by "
+        "scripts/night_selfconsistency.sh so the three seed runs keep separate checkpoints.",
+    )
     parser.add_argument("--rpm", type=int, default=20)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-save", action="store_true")
     args = parser.parse_args()
+
+    # Propagate the decoding seed to the shared OpenAI-compatible client (read in
+    # OpenAICompatClient.__init__ via the environment). This keeps the client signature
+    # untouched and makes the seed visible to every provider call of this process.
+    os.environ["LLM_SAMPLING_SEED"] = str(args.sampling_seed)
 
     t0 = time.time()
     if args.split == "train":
@@ -1875,6 +1895,10 @@ def main() -> None:
         "_tr" if args.split == "train" else "",
         (f"_b{args.budget_chars // 1000}k" if args.budget_chars != 16000 else ""),
         (f"_mbhmt{args.megabook_hmt_chars // 1000}k" if args.megabook_hmt_chars > 0 else ""),
+        # Self-consistency reruns get their own run directory: an explicit --run-tag wins,
+        # otherwise a non-default decoding seed is appended.
+        (f"_{re.sub(r'[^A-Za-z0-9_-]+', '', args.run_tag)}" if args.run_tag
+         else (f"_sc{args.sampling_seed}" if args.sampling_seed != 42 else "")),
     ])
     run_model_id = f"{MODEL_BASE_ID}_{args.provider}_{model_slug}{parser_suffix}{opt_suffix}"
     run_title = f"Architecture 3 (RAG-Anchored Sections{parser_label}{opt_suffix}): {actual_model}"
@@ -2137,12 +2161,13 @@ def main() -> None:
             predictions=predictions,
             metrics=metrics,
             runtime_seconds=time.time() - t0,
-            seed=SEED,
+            seed=args.sampling_seed,
             config={
                 "provider": args.provider,
                 "model": actual_model,
                 "top_k": args.top_k,
                 "temperature": args.temperature,
+                "sampling_seed": args.sampling_seed,
                 "split": args.split,
                 "knn_exclude_self": args.knn_exclude_self,
                 "german_plural_norm": args.german_plural_norm,

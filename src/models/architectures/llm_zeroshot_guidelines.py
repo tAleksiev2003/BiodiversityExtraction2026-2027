@@ -406,6 +406,11 @@ class OpenAICompatClient:
         self.model = model
         self.temperature = temperature
         self.pin_sampling = bool(cfg.get("pin_sampling"))
+        # Decoding seed for providers where we control sampling (SAIA). Defaults to the
+        # module constant; the self-consistency night runner overrides it via the
+        # LLM_SAMPLING_SEED environment variable (scripts/night_selfconsistency.sh), so
+        # three runs sample independently while each one stays reproducible.
+        self.sampling_seed = int(os.environ.get("LLM_SAMPLING_SEED", SEED))
         self._min_interval = 60.0 / rpm if rpm > 0 else 0.0
         self._last_call = 0.0
         # Aggregated token accounting for the run report
@@ -425,7 +430,7 @@ class OpenAICompatClient:
         # server-side (hu-reasoning: fixed thinking-mode sampling; see PROVIDERS).
         extra: dict[str, Any] = {}
         if not self.pin_sampling:
-            extra = {"temperature": self.temperature, "seed": SEED}
+            extra = {"temperature": self.temperature, "seed": self.sampling_seed}
         response = self._client.chat.completions.create(
             model=self.model,
             messages=[
