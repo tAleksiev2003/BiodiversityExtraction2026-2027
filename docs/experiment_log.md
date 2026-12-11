@@ -773,3 +773,31 @@ cases. Scripts: `scripts/c1_arbiter_ceiling.py` (Dev-100) and `scripts/holdout_t
   Biggest single shared target on clean papers: Zusammensetzung der Artengemeinschaft (8 false, 4
   missed) — covered by tonight's R15 / R13-v3 runs.
 - Tonight's queue is unchanged (R18-DS, R15/R16, R21 lanes); no new prompt work was added.
+
+### 2026-12-11 night — pre-registered Train-300 run, level-rule report, regression suite, breadth-gate split
+
+A fourth external analysis set the direction: the arbiter is closed, the next question is why both
+models make the same wrong decisions on the leaderboard fields. Decisions taken from it: offline
+arbiter stopped; stacker-for-eco-category not adopted; R15 / R13-v3 and the other armed runs proceed;
+Train-300 prioritised; no new general prompt work; shared-error causes analysed first.
+
+- **`scripts/level_rule_report.py`** fixes the evaluation of the R15 / R13-v3 runs BEFORE they are
+  read: precision and recall of every level value (Zusammensetzung and Artenvielfalt first), the
+  other four leaderboard fields, C1 on audit-clean vs. flagged papers, emitted level volume,
+  per-paper transitions.
+- **Self-test of that report showed where the breadth gate earns its gain:** only on the 33
+  audit-flagged papers (+0.0289 C1 there, −0.0105 on the 67 clean ones; overall +0.0077 with
+  P(Δ>0) = 0.65; emitted level labels 91 → 108 against 67 in gold). g10_9 against the pure flagship
+  is therefore a bet on the test gold resembling the flagged papers. Both are uploaded.
+- **Train-300 pre-registered** (`docs/pipeline_fields_and_errors.md` §5.8): 300 Train papers
+  stratified by `bibtex_type`, seed 42, Holdout-50 excluded (`scripts/make_train_sample.py`); the two
+  flagship 1-call recipes with `--knn-exclude-self --run-tag tr300` (`scripts/night_tr300.sh`; HU
+  10:30 UTC, DS 23:20 UTC Dec 12, 300 SAIA calls); evaluation and adoption rule fixed in advance
+  (`scripts/holdout_train_check.py`, now with the share of errors both runs make the same way).
+- **Holdout-50 agreement structure:** identical DS/QW sets on 35–38 of 50 papers; 131 of 159
+  DeepSeek errors are shared with Qwen (82 %). The Dev finding (76 %) replicates on Train papers.
+- **Level regression suite:** the 46 Dev papers with at least one flagship level error (78 label
+  errors), baseline level P 0.35 / R 0.51 / F1 0.418 on the suite (`outputs/regression_suites/`).
+  Regression guard only, never a selection set.
+- **Cause classification started** for the 93 shared errors on audit-clean papers (three read-only
+  agents, zero API calls; results in `outputs/c1_error_causes/`).

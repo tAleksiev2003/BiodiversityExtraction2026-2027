@@ -239,6 +239,36 @@ def main() -> None:
                          f"{d.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] | {(d > 0).mean():.2f} |")
         lines.append("")
 
+        # Agreement structure (pre-registered dimension "shared errors"): on how many
+        # labels do both runs decide the same way, and how often are both wrong?
+        agree: dict[str, int] = {k: 0 for k in (
+            "both emit, gold yes", "both emit, gold NO (agree, both wrong)", "only DS, gold yes",
+            "only DS, gold no", "only QW, gold yes", "only QW, gold no", "neither emits, gold yes (shared miss)")}
+        for z in ids:
+            for lab in G[z] | A[z] | B[z]:
+                in_a, in_b, in_g = lab in A[z], lab in B[z], lab in G[z]
+                if in_a and in_b:
+                    agree["both emit, gold yes" if in_g else "both emit, gold NO (agree, both wrong)"] += 1
+                elif in_a:
+                    agree["only DS, gold yes" if in_g else "only DS, gold no"] += 1
+                elif in_b:
+                    agree["only QW, gold yes" if in_g else "only QW, gold no"] += 1
+                elif in_g:
+                    agree["neither emits, gold yes (shared miss)"] += 1
+        n_same = sum(1 for z in ids if A[z] == B[z])
+        n_same_ok = sum(1 for z in ids if A[z] == B[z] == G[z])
+        ds_err = agree["both emit, gold NO (agree, both wrong)"] + agree["only DS, gold no"] \
+            + agree["neither emits, gold yes (shared miss)"] + agree["only QW, gold yes"]
+        shared_err = agree["both emit, gold NO (agree, both wrong)"] + agree["neither emits, gold yes (shared miss)"]
+        lines.append("| label case | count |")
+        lines.append("|---|---:|")
+        for k, v in agree.items():
+            lines.append(f"| {k} | {v} |")
+        lines.append("")
+        lines.append(f"Identical DS/QW sets on **{n_same} of {len(ids)}** papers ({n_same_ok} correct, "
+                     f"{n_same - n_same_ok} both wrong). DS errors shared with QW: "
+                     f"**{shared_err} of {ds_err}**.\n")
+
     out_dir = REPO_ROOT / args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "holdout_train_check.md").write_text("\n".join(lines), encoding="utf-8")

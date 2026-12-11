@@ -396,10 +396,12 @@ for a decision (`scripts/holdout_train_check.py`):
 | Train holdout-50 | 0.667 | 0.652 | −0.0027 |
 | Train-OOF, all 908 papers | — | 0.751 | — |
 
-The stacker is more precise but loses recall. It is not better than the LLM in
-general. **Not adopted.** The Dev cell was the best of about 30 cells, which is how
-a winner's curse looks. On the holdout papers no strategy beats DeepSeek on any C1
-field either.
+The stacker is more precise but loses recall. Read the Holdout-50 as counter-evidence
+against adopting this rule, not as a final verdict that the stacker can never be
+useful: 50 papers are too few for that. **Not adopted.** The Dev cell was the best of
+about 30 cells, which is how a winner's curse looks. On the holdout papers no
+strategy beats DeepSeek on any C1 field either. The Train-300 run (section 5.8)
+re-tests the question with more power.
 
 **Rule from this:** a per-field source choice is decided on Train-side runs only.
 The Holdout-50 exists. A run over about 300 Train papers (300 SAIA + 300 HU calls)
@@ -424,3 +426,58 @@ same way on a correctly labelled paper.
 - ecosystem_type: North Sea / Baltic benthos terms on both sides (false 3, missed 3).
 - Papers with the most shared errors: 84QQ9F5S (7), V6SVVBUH (6), XQ7DW4VS (6),
   NZ7ETG2K (5).
+
+### 5.7 Two facts from the new per-field tools
+
+**The breadth gate earns its gain only on audit-flagged papers.** Measured with
+`scripts/level_rule_report.py` on the flagship against flagship + breadth gate (the
+C1 core of g10_9):
+
+| papers | flagship | + breadth gate | delta |
+|---|---:|---:|---:|
+| all 100 | 0.7013 | 0.7090 | +0.0077 (interval [−0.016, +0.039], P 0.65) |
+| 67 audit-clean | 0.7245 | 0.7138 | −0.0105 |
+| 33 audit-flagged | 0.6727 | 0.7014 | +0.0289 |
+
+The gate also raises the emitted level labels from 91 to 108 (gold has 67). So
+"g10_9 instead of the pure flagship" is a bet that the test gold looks like the
+flagged papers (breadth documents annotated with every mentioned habitat). Both are
+uploaded (g10_9 and g10_1). Under the rule "keep a component only if it is positive
+on both subsets", the breadth gate does not pass.
+
+**A level regression suite exists.** `outputs/regression_suites/level_hard_papers.txt`
+holds the 46 Dev papers with at least one flagship level error (78 label errors).
+Baseline on the suite: level P 0.35 / R 0.51 / F1 0.418. Use it as a regression guard
+for new prompt versions, never to pick a winner. The pass rule is in
+`outputs/regression_suites/level_hard_papers_info.md`.
+
+### 5.8 Pre-registered: the Train-300 run
+
+This section is fixed before the run. Nothing in it changes after the first result
+is read.
+
+- **Sample.** 300 Train papers, stratified by `bibtex_type` with proportional
+  allocation, seed 42, the Holdout-50 excluded (`scripts/make_train_sample.py`; list in
+  `outputs/trainval_300/trainval_ids.txt`). 266 articles (88.7 %), 17 techreports,
+  8 books, 5 misc, 3 incollection, 1 inproceedings. Nothing is hand-picked: hard and
+  easy papers come with their natural frequency.
+- **Runs.** The two flagship 1-call recipes with `--knn-exclude-self` and
+  `--run-tag tr300` (`scripts/night_tr300.sh`). HU lane at 10:30 UTC Dec 12 (after
+  the R21 lanes), DS lane at 23:20 UTC Dec 12 (after the SAIA reset; 300 calls).
+- **Evaluation.** `scripts/holdout_train_check.py`, written before the run: per
+  leaderboard field TP / FP / FN, P / R / F1 for DeepSeek, Qwen, the out-of-fold
+  stacker, union, intersection, 2-of-3 and the confidence arbiter, with paired
+  bootstraps; plus the share of errors both runs make the same way.
+- **Decision rules.**
+  1. A per-field source rule (for example the stacker for the ecosystem category) is
+     adopted only if, on Train-300, the bootstrap lower bound of its field-F1 gain
+     over DeepSeek is above zero and no other leaderboard field gets worse.
+  2. A learned label filter, if one is built, is trained with grouped
+     cross-validation inside Train-300, checked once on the Holdout-50, and finally
+     on Dev-100.
+  3. Dev-100 is not used for any of these choices.
+- **Not available on Train papers.** The clean / flagged split and the error-cause
+  classes exist for Dev-100 only (the audit table covers Dev). Both dimensions stay
+  Dev-only until a Train audit exists.
+- **What the sample mirrors.** Share with any level 0.600 (population 0.584), any
+  taxa 0.750 (0.733), any ecosystem_type 0.500 (0.500), any service 0.197 (0.223).
