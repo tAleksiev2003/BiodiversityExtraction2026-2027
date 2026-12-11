@@ -36,15 +36,15 @@ if [ "$SIDE" = "ds" ]; then
   PROVIDER="saia"; MODEL="deepseek-v4.1-flash-1017"; RPM=20
   FLAGS=(--auto-parser --clean-taxa --v4-prompt --bilingual-knn --level-systematics-v2 --log-quote-drops
          --log-label-features --knn-exclude-near-dup 0.95)
-  RUN_DIR="outputs/architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_lvlsys2_tr_tr300"
-  OTHER_DIR="outputs/architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys2_tr_tr300"
+  RUN_DIR="outputs/architectures/llm_rag_sections_saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn_nd95_lvlsys2_tr_tr300"
+  OTHER_DIR="outputs/architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_nd95_lvlsys2_tr_tr300"
 else
   START_UTC="${R_TR300_UTC_HU:-2026-12-12 10:30}"
   PROVIDER="hu"; MODEL="hu-reasoning"; RPM=15
   FLAGS=(--auto-parser --clean-taxa --v4-prompt --bilingual-knn --service-gate --eco-type-land-rule
          --service-sharpen --habitat-all --level-systematics-v2 --log-quote-drops
          --log-label-features --knn-exclude-near-dup 0.95)
-  RUN_DIR="outputs/architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_lvlsys2_tr_tr300"
+  RUN_DIR="outputs/architectures/llm_rag_sections_hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball_nd95_lvlsys2_tr_tr300"
   OTHER_DIR=""
 fi
 [ -f "$IDS" ] || { log "!! sample ids missing: $IDS - aborting"; exit 1; }
