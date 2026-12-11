@@ -24,6 +24,16 @@ EXECUTIVE SUMMARY
     Choosing one combiner per field from this table IS a Dev-informed choice. The
     bootstrap says how stable a cell is; a recipe picked here must be re-checked on
     the extra-dev papers before it goes into a submission.
+  Results on Dev Set (2026-12-11, DS flagship vs Qwen flagship)
+    C1 0.7013 / C1+C2b 0.5518 / Micro 0.5533 (base). No combiner beats the base on C1:
+    habitat, every variant within +-0.003; biodiversity_level union -0.0025 (bootstrap
+    interval entirely below zero), intersection -0.0086, 2-of-3 vote -0.0005 (level F1
+    0.506 -> 0.504: it trades 17 false labels for 6 missed ones); ecosystem_type
+    intersection +0.0013 (inside noise); taxa union -0.004, intersection -0.020.
+    The single positive cell is services from Qwen: service category F1 0.375 -> 0.625,
+    C1 unchanged, C1+C2b +0.041. That donor is already part of g10_9.
+    Takeaway: a third (LLM) arbiter would resolve the same disagreements without new
+    information, so it is deprioritized; the name fields are C2b-only and unions hurt.
 
 Usage (from the repo root):
     .venv/bin/python scripts/offline_provider_arbiter.py \

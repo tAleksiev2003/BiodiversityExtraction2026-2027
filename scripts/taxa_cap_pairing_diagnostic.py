@@ -24,6 +24,27 @@ Usage (from the repo root):
     .venv/bin/python scripts/taxa_cap_pairing_diagnostic.py \
         --pred outputs/architectures/ds41_phase9_qfallback_svcgate_mbhmt90k_sc3of3_ecoterm/<id>_predictions.jsonl
 Writes outputs/taxa_diagnostics/diagnostic_report.md.
+
+  Results on Dev Set (2026-12-11, Phase-9 flagship)
+    A. The R7 cap is not binding: gold holds p95 = 10-11 scientific names per paper
+       (5 % of Train papers have more than 10; recall ceiling at cap 10 = 0.80 Train /
+       0.91 Dev), but the flagship never emits more than 9 names (p95 = 4). Of the 127
+       missed names, 87 sit on 18 papers with too short lists, 28 on 7 papers with a
+       group word, 12 are wrong names.
+    B. German-name completion is capped: only 13 of 161 missed German names sit next to
+       a correct scientific name (train glossary covers 8, fills 0 because the entries
+       carry a wrong name rather than none). Oracle: german F1 0.363 -> 0.429,
+       C1+C2b +0.007, C1 unchanged.
+    C. Of 186 gold names, 87 are inside the first 16k chars, 44 only beyond, 55 are
+       not in the parsed text. Of the 127 missed: 52 inside the prompt, 31 beyond 16k,
+       44 not in the text.
+    D. Needs the Train texts (data/parsed_text/train/<id>_p2.txt); with them 1 Dev
+       paper has a neighbour above cosine 0.95 (near-duplicate copy is irrelevant).
+       Bonus finding: the pipeline's retriever looks for <id>.txt, so it has indexed
+       the Train TITLES only; neighbour-gold coverage is 0.653 with titles and 0.692
+       with the first-pages text (-> flag --knn-real-text).
+    E. Flagship C1 is 0.7245 on the 67 audit-clean papers and 0.6727 on the 33
+       audit-flagged papers (C1+C2b 0.5933 vs 0.4408).
 """
 from __future__ import annotations
 

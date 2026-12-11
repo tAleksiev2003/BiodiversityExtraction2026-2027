@@ -695,3 +695,50 @@ its server-only copy had been launched without `setsid`, its parent shell died a
 tracked, waits for the same window *after* R19 (it polls for the `night_r19.sh` process, so the two
 queues never overlap) and runs DS-4.1 + Qwen3.6-27B with `--volume-calibration` (200 calls,
 100 SAIA).
+
+### 2026-12-11 evening — triage of two external analyses: zero-call diagnostics, one retrieval finding, R21 queue
+
+Two external LLM analyses proposed about 25 ideas. Each was checked against the matrix, and the cheap
+ones were measured before anything was queued. Full write-up: `docs/pipeline_fields_and_errors.md` §5.
+
+- **C1 vs. C2b re-weighting.** Both analyses put the effort on the 448 name errors. The name fields
+  count for C2b only. The leaderboard metric C1 has 251 errors: level 78, species_group 67, habitat 49,
+  eco_term 33, eco_cat 24.
+- **R7 cap is not binding** (`scripts/taxa_cap_pairing_diagnostic.py`, 0 calls). Gold holds p95 = 10–11
+  scientific names per paper and 5 % of Train papers have more than 10 (recall ceiling at cap 10:
+  0.80 Train / 0.91 Dev). The flagship never emits more than 9 names (p95 = 4); no paper hits the cap.
+  The 127 missed names: 87 on 18 papers with too-short lists, 28 on 7 papers with a group word,
+  12 wrong names.
+- **Where the missed names are.** 52 inside the prompt text, 31 only beyond the 16k budget,
+  44 not in the parsed text at all.
+- **Deterministic German-name fill is capped.** Only 13 of 161 missed German names sit next to a
+  correct scientific name (the train glossary covers 8). Oracle: german F1 0.363 → 0.429,
+  C2b +0.007, C1 unchanged.
+- **Offline provider arbiter** (`scripts/offline_provider_arbiter.py`, 25 variants, paired bootstrap
+  over the 100 papers, 0 calls). No combiner beats the DeepSeek flagship on C1: level 2-of-3 vote
+  −0.0005 (trades 17 false labels for 6 missed ones), unions −0.003 to −0.005, intersections
+  −0.009 to −0.020. The one positive cell is the Qwen services donor (C2b +0.041), already in g10_9.
+  Verdict: the paid LLM arbiter is deprioritized.
+- **Near-duplicates.** With real Train text, 1 Dev paper has a neighbour above cosine 0.95. Dropped.
+- **Gold-noise split.** Flagship C1 is 0.7245 on the 67 audit-clean papers and 0.6727 on the 33
+  audit-flagged papers (C1+C2b 0.5933 vs. 0.4408).
+- **Retrieval finding.** `TrainKNNRetriever` loads `data/parsed_text/train/<id>.txt`. The cache stores
+  `<id>_p2.txt`, and the Train gold has no abstract, so every few-shot neighbour so far was retrieved
+  from the TITLE only. Neighbour-gold coverage (k=3, mean over the 5 C1 fields): 0.653 with titles,
+  0.692 with the first-pages text; the neighbour sets are almost completely different. New flag
+  `--knn-real-text` (default unchanged, every run now prints the corpus state).
+- **Same day, prompt OFATs:** R19 `_taxv` rejected on both providers (DS 0.5928 / QW 0.6040);
+  R20 `_negfs` C1 −0.022 / −0.003 but C2b +0.025 / +0.030 (services, an 8-gold-paper field);
+  R18 `_volcal` neutral on Qwen (0.6183, C2b −0.021, Micro −0.048).
+- **New OFAT flags built** (commit 21eec5a; the default prompt is byte-identical): `--knn-real-text`,
+  `--level-systematics-v3` (R13 without the "CO-OCCUR — label BOTH" push; R13v2 and the armed R15 pull
+  in opposite directions), `--taxa-rank-convention` (R7b), `--shared-taxa-quote` (R2b),
+  `--field-specific-selfcheck` (S5), `--rules-after-text`, `--neighbor-stats`, and the audit flag
+  `--log-quote-drops`.
+- **Queue.** `scripts/night_r21.sh` runs in tmux on `lenlenovo`: `bio_r21_ds` (knnrt + lvlsys3,
+  200 SAIA calls, starts after the fixes runner) and `bio_r21_hu0` / `bio_r21_hu1` (all seven on
+  Qwen, start with the fixes runner at 01:30 UTC). SAIA tonight: R18 100 + R15/R16 200 + R21 200 =
+  500 of 800. Per-run reports: `scripts/ofat_report.py` → `outputs/catchup_queue/r21_*_summary.md`.
+- **Proposed as new but already measured (not repeated):** `--role-budget` (−1.4 C1), `--doctype-knn`
+  (−0.4 C1), `--field-retrieval` (−1.4 C1 on Qwen), `--german-pairing-names`, `--german-glossary`,
+  `--per-label-quotes` (−2.0 / −5.4 C1).

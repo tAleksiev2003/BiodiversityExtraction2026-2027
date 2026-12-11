@@ -6,6 +6,8 @@ This document is the **single reference for our best pipeline**. It answers, in 
 2. What exactly we ask the model (the full prompt, rule by rule).
 3. What each of the 9 scored fields means (enum values, conventions).
 4. How often each field fails, and why (error census of the flagship on Dev-100).
+5. What two external analyses proposed, what was already tested, what we measured
+   today with zero API calls, and what is queued now (section 5).
 
 Other docs own other things: `docs/experiment_matrix.md` owns all run scores,
 `docs/experiment_log.md` owns the lab notebook with deltas,
@@ -21,13 +23,19 @@ Dev-100 split. Scores: **C1 0.7013 / C1+C2b 0.5518 / Micro 0.5533**. The best
 
 ## 1. The task in one paragraph
 
-For each PDF we predict a JSON record with 9 scored fields (Task C1 core + Subtask
-C2b biodiversity). All categorical fields use **official German enum strings** and
-are scored by exact set match per field; free-text fields (scientific name, German
-name) are also exact-match. Corpus score = macro-F1 over the 9 fields (that is C1;
-C2b adds the biodiversity fields again with BERTScore-style credit; micro-F1 pools
-all labels). Dev-100 is our benchmark; the 908 train records are the only training
-signal; the ~800 extra dev records are validation references only (never training).
+For each PDF we predict a JSON record with 9 scored fields. All categorical fields use
+**official German enum strings**. Every field is scored by exact set match (the two
+free-text name fields too).
+
+- **C1 = macro-F1 over 5 core fields**: habitat, biodiversity_level,
+  ecosystem_type category, ecosystem_type term, taxa.species_group. **This is the
+  leaderboard metric.**
+- **C1+C2b = macro-F1 over all 9 fields.** Micro-F1 pools all labels.
+- The two name fields and the two service fields count for C2b only. So 469 of our
+  720 errors are invisible to the leaderboard metric. Only 251 count for C1.
+
+Dev-100 is our benchmark; the 908 train records are the only training signal; the
+~800 extra dev records are validation references only (never training).
 
 ---
 
@@ -36,7 +44,7 @@ signal; the ~800 extra dev records are validation references only (never trainin
 | Phase | What happens | Compute |
 |---|---|---|
 | **I. Parse (AutoParser router)** | For each PDF: try **GROBID** (structure-aware academic PDF parser, TEI XML, ~1 s/paper). If text-quality signals look bad (scans, weird TEI), fall back to **Marker** (layout-to-Markdown converter, ~14 s/paper CPU). Result: sectioned plain text. ~88 % GROBID / ~12 % Marker. Caches live in the data repo (`data/parsed_text/`), never re-converted locally. | CPU only |
-| **II. Retrieve (RAG few-shots)** | Bilingual char-n-gram **TF-IDF** (word-frequency vectors) **kNN** (nearest-neighbour search) over the 908 train gold records picks the **3 most textually similar train papers**. Their titles + full gold records go into the prompt as "How the database labelled similar documents". | CPU, ms |
+| **II. Retrieve (RAG few-shots)** | Bilingual char-n-gram **TF-IDF** (word-frequency vectors) **kNN** (nearest-neighbour search) over the 908 train gold records picks the **3 most textually similar train papers**. Their titles + full gold records go into the prompt as "How the database labelled similar documents". Note: the train side of this index has been TITLE-only so far (section 5.2). | CPU, ms |
 | **III. One LLM call** | The v4 prompt (section 3 below) = task + field lists + hard rules R1–R8 (+R13v2) + reasoning steps S1–S5 + the 3 few-shots + **the first ~16,000 chars of sectioned text**. One call per paper, temperature 0. Providers: SAIA DeepSeek-4.1 (`saia / deepseek-v4.1-flash-1017`) and HU Qwen3.6-27B (`hu / hu-reasoning`). | 1 API call/paper |
 | **IVa. Megabook handling** | 23 very large documents (>250 KB text) get a 90,000-char head-tail-middle window instead of 16k. | prompt only |
 | **IVb. 16-encoder quality fallback (`qfallback`)** | 16 small encoders (12× multilingual-e5, 4× gbert-base, self-trained, 5-fold train-OOF) score every field from text alone. If the LLM answer fails the quality gate (e.g. invalid enum, broken JSON), the stacker's OOF-LogReg labels replace that field. | CPU |
@@ -108,6 +116,13 @@ Flag-gated OFAT rules (each one run against its baseline, verdict recorded):
 - **R18 (--volume-calibration)** `Volume calibration (empirical database rates PER PAPER): biodiversity_level: usually 0 or 1 value, rarely 2+ ... ecosystem_type: usually 0 or 1 pair. taxa: when studied, list 2-5 SPECIFIC names - the database records concrete species/genus names, NOT group abstractions ... habitat: all mentioned habitats, typically 1.` — Qwen: neutral (not adopted); DS run pending.
 - **R19 (--taxa-verbatim-first)** concrete names only; never abstract a species list into 'Plantae'/'Aves'; `collective_term: true` for genuine collectives — **rejected** on both providers (name F1 collapsed).
 - **R20 (--negative-few-shots)** names the convention shown by the negative-example block; empty is a valid, frequent answer for level (~42 %) and services (~78 %) — C1 neutral/negative, C2b +2.5–3.0 (tiny field, dev-optimistic; not adopted).
+- **R13 v3 (--level-systematics-v3)** = R13 v2 with ONE sentence replaced: `Artenvielfalt = species richness, Artenzahl, diversity indices, species lists/gains/losses. Zusammensetzung der Artengemeinschaft = ONLY if the study compares abundance, biomass or community composition across sites, treatments or time. The two are independent: label each only on its own evidence.` — queued (R21).
+- **R7b (--taxa-rank-convention)** `Taxa rank: the database records each taxon AT THE RANK THE DOCUMENT USES. Species binomials, genus names ('Quercus spp.' or 'Quercus' as written) and higher taxa ('Copepoda', 'Angiospermae', 'Aves') are all valid scientific_name values. Community, plankton, benthos and vegetation studies legitimately list many higher taxa: list every taxon the study examines at the rank the text names it.` — queued (R21). This is the opposite of the rejected R19.
+- **R2b (--shared-taxa-quote)** `Several taxa entries may share ONE quote when that quote is a species list, table row or sentence naming them together.` — queued (R21).
+- **S5 per field (--field-specific-selfcheck)** `Self-check, per field: for biodiversity_level, ecosystem_type and ecosystem_service drop every label without a clear verbatim quote or without main-subject evidence (R3); for taxa, re-scan the text for named organisms and check that no studied taxon was omitted.` — queued (R21).
+- **Final check (--rules-after-text)**: after the document text, five lines repeat R1, R2, R3, "empty is valid" (R4) and R8. It adds no new instruction. Queued (R21).
+- **Neighbour statistics (--neighbor-stats)**: one line under the few-shot header, for example `The 3 similar documents have 14 / 9 / 17 taxa entries, 1 / 0 / 2 biodiversity_level values, ...`. Queued (R21).
+- **`--knn-real-text`** is not a prompt rule. It changes which 3 training papers the few-shots come from (section 6).
 - **Reasoning steps (always):** `S1 Study system -> habitat, ecosystem_type` / `S2 Organisms -> taxa` (with R19: split into S2a verbatim name inventory + S2b selection) / `S3 Measurements -> biodiversity_level` / `S4 Services -> ecosystem_service` / `S5 Self-check: verify allowed list, exact quote, main subject (R3); drop failures.`
 - **Output structure (always):** one JSON object `{"reasoning": "...", "labels": [{"field": "habitat", "value": ..., "quote": ...}, {"field": "ecosystem_type", "category": ..., "term": ..., "quote": ...}, {"field": "biodiversity_level", ...}, {"field": "taxa", "species_group": ..., "scientific_name": ..., "german_name": ..., "collective_term": false, "quote": ...}, {"field": "ecosystem_service", "category": ..., "term": ..., "quote": ...}]}`.
 - Optional `--level-fold` adds a per-level decision guide block (Artenvielfalt ~2/3 of labelled docs, Zusammensetzung ~1/3, Habitatdiversität ~1/6, Funktionelle ~1/6, Genetisch/Strukturell ~1/15, Phylogenetisch rare; ~4/10 documents get NO level; doubtful cases only with a concrete measurement).
@@ -167,17 +182,19 @@ measured, did not help, documented; **open** = queued or running.
 - Errors (67: 40 FP / 27 FN): 21 over_emission_on_empty_field, 19 extra_label, 16 breadth_underemission, 11 missed_evidence.
 - Tried: R12 group rules rejected as prompt rule (works better in post-processing); `-` dash convention **adopted** (collective entries → `scientific_name: "-"`).
 
-### 4.6 taxa.scientific_name — F1 0.369 (P 0.480 / R 0.299) — under-emits −38 %
+### 4.6 taxa.scientific_name
 
-- Free text. Conventions: no author/year suffix (gold keeps it inconsistently — 13 author-epithet errors), genus-only → `Genus spp.`, **`-` for collective entries** (11 gold-placeholder-dash errors), comma-joined multi-names in gold (6 errors), max 10 entries then higher group (R7).
-- Errors (**202: 64 FP / 138 FN — the biggest field**): 109 breadth_underemission (69 % are "abstraction instead of list": we write `Plantae`, gold lists 16 species), 41 extra_label, 18 over_emission_on_empty, 14 missed_evidence, 11 gold_placeholder_dash, 4 author_epithet, 3 genus_vs_species, 2 rank/form.
+- Free text. Conventions: no author/year suffix (gold keeps it inconsistently: 13 author-epithet errors), genus-only → `Genus spp.`, **`-` for collective entries** (11 gold-placeholder-dash errors), comma-joined multi-names in gold (6 errors). R7 says "at most 10 entries, if more, give higher group". That cap is never reached: our maximum is 9 names (section 5.1).
+- Gold records taxa at very different ranks: species lists, genera (`Quercus spp.`) and higher taxa (`Copepoda`, `Annelida` in community lists). R7 names only binomials and `Genus spp.` as scientific names.
+- Errors (**202: 64 FP / 138 FN — the biggest field**): 109 breadth_underemission, 41 extra_label, 18 over_emission_on_empty, 14 missed_evidence, 11 gold_placeholder_dash, 4 author_epithet, 3 genus_vs_species, 2 rank/form.
+- Measured position of the 127 missed names: **52 were inside the prompt text**, 31 only beyond the 16k budget, 44 are not in the parsed text. Split by paper: 87 on 18 papers where we list too few names, 28 on 7 papers with a group word, 12 wrong names.
 - Tried: rank-aware e5 normalization **adopted** (in g10_9); **R19 verbatim-first REJECTED on both providers** (DS sci F1 0.355→0.242, QW 0.327→0.207) — the reasoning-step variant made names *worse*; dash convention **adopted** (+C2b).
 
 ### 4.7 taxa.german_name — F1 0.363 (P 0.452 / R 0.303) — under-emits −33 %
 
 - Free text, capitalized German common names (`Rot-Buche`); 93 % of gold taxa entries carry sci+german pairs; German-only collective entries valid (`Wildbestäuber`).
 - Errors (**246: 85 FP / 161 FN — the largest error count of any field**): 135 breadth_underemission, 60 extra_label, 20 over_emission, 15 missed_evidence, 9 author_epithet, 6 comma_joined, 1 genus_vs_species.
-- Tried: `--german-pairing-names` rejected; BERTScore evaluation implemented for the organizer metric question (mean 0.8457 for Minh-DS); rank-aware normalization **adopted**.
+- Tried: `--german-pairing-names` (prompt rule) +0.7 C1 on Qwen / −1.6 on DS; `--german-glossary` (train lookup fill) +8 labels. Measured ceiling of ANY deterministic German fill: 13 names (oracle german F1 0.363 → 0.429, C2b +0.007). BERTScore evaluation implemented for the organizer metric question (mean 0.8457 for Minh-DS); rank-aware normalization **adopted**.
 
 ### 4.8 ecosystem_service.category — F1 0.375 (P 0.375 / R 0.375)
 
@@ -195,15 +212,122 @@ measured, did not help, documented; **open** = queued or running.
 
 ---
 
-## 5. What is left to optimize (queue at 2026-12-11)
+## 5. Triage of the two external analyses (2026-12-11)
 
-| Idea | Status | Expected |
+Two long analyses (from other LLMs) proposed about 25 ideas. We checked each one
+against our experiment matrix and measured the cheap ones with zero API calls before
+queuing anything. Full numbers: `outputs/taxa_diagnostics/diagnostic_report.md` and
+`outputs/offline_arbiter/arbiter_report.md` (gitignored; regenerate with
+`scripts/taxa_cap_pairing_diagnostic.py` and `scripts/offline_provider_arbiter.py`).
+
+**Most important correction:** both analyses say "put most effort into the 448 name
+errors". But the name fields count for C2b only. For the leaderboard (C1) only 251
+errors count: level 78, species_group 67, habitat 49, eco term 33, eco category 24.
+
+### 5.1 Measured today (zero API calls)
+
+| Claim in the analyses | What we measured | Verdict |
 |---|---|---|
-| R15 level-composition rule (both providers) | armed, 01:30 UTC Dec 12 | level FP attack, +0.5–1 C1 if it works (level rules failed 3× before) |
-| R16 floodplain rule (both providers) | armed, same night | +0.2–0.5 C1 (audit-evidenced convention) |
-| R18 volume-calibration on DS | self-resuming after SAIA 429 (~23:20 UTC Dec 11) | Qwen was neutral → probably reject |
-| #2 Role-aware section budget | not started | better 16k distribution, the untested gap between uniform-16k and "more context" (which failed) |
-| #5 Label-level DS↔Qwen arbiter (~30 calls) | not started — the last structural shot | resolves the ~20–40 papers where providers disagree |
-| Near-duplicate copy (cosine > 0.95 → copy train gold) | not started | lottery |
-| Qwen-negfs services donor in the composite | not started | +C2b, tiny field, dev-optimistic |
-| Already rejected (do not re-propose): verbatim-first names (R19), habitat evidence appendix (R17), index decoding, per-label habitat verdicts (R10), self-consistency substitution into flagship, whole-record unions, fine-tuning at 908 examples, journal/year priors, level-threshold pruning |
+| The R7 cap of 10 taxa entries blocks name recall | Gold holds p95 = 10–11 names per paper; 5 % of train papers have more than 10. The recall ceiling at cap 10 is 0.80 (train) and 0.91 (dev). Our pipeline never emits more than 9 names (p95 = 4). No paper hits the cap. Of 127 missed names: 87 sit on 18 papers where we list too few, 28 on 7 papers with a group word, 12 are wrong names. | Not binding today. Cap 10 → 20 matters only for papers with more than 10 names. |
+| Missing names are an extraction problem | Of 186 gold names: 87 are inside the first 16k chars, 44 only beyond, 55 are not in the parsed text at all. Of the 127 missed names: 52 were inside the prompt, 31 only beyond 16k, 44 not in the text. | More text can reach at most 31 names. 52 were seen and not listed (a decision problem). |
+| Deterministic German-name completion (train lookup + GBIF) | Only 13 of 161 missed German names sit next to a correct scientific name. The train glossary covers 8 of them. Oracle upper bound: German F1 0.363 → 0.429, C2b +0.007, C1 unchanged. | Hard ceiling +0.7 C2b. Low priority. |
+| Free offline arbiter: union for recall fields, intersection / 2-of-3 vote with the stacker for over-emitting fields | 25 variants, each with a paired bootstrap. No variant beats the DeepSeek flagship on C1 (all deltas inside noise or below it; level 2-of-3 −0.0005). Only positive cell: Qwen services as donor, C2b +0.041. That donor is already in g10_9. | Closed. The paid LLM arbiter is deprioritized. |
+| Near-duplicate copy (cosine > 0.95) | With real train text: 1 Dev paper above 0.95, 1 above 0.90. | Irrelevant (1–2 papers). |
+| Score on clean vs. flagged gold | Flagship C1 on 67 audit-clean papers: **0.7245**. On 33 flagged papers: 0.6727. C2b: 0.5933 vs. 0.4408. | Report both subsets from now on. |
+| R13 v2 and R15 pull in opposite directions | The armed R15 run carries both rules: "frequently CO-OCCUR — label BOTH" and "ONLY when comparison data is shown". Zusammensetzung is the biggest level FP motor (24 FP / 17 TP). Funktionelle Diversität has 5 FP and 0 TP. | R13 v3 (CO-OCCUR sentence replaced) queued as its own run. |
+
+### 5.2 Side finding: the few-shot retriever saw only titles
+
+The retriever looks for `data/parsed_text/train/<id>.txt`. The cache stores
+`<id>_p2.txt` (the first two pages). The file is never found, and the gold records
+have no abstract. So all 908 training papers fell back to their **title** (about 110
+characters). Every baseline so far was run this way. The detector and encoder scripts
+read the `_p2` files correctly.
+
+How much better are neighbours from real text? Proxy without an LLM: how much of a
+Dev paper's gold C1 labels the gold of its 3 neighbours covers.
+
+| Train side of the kNN | Coverage (mean over the 5 C1 fields) | Top-1 cosine (median) |
+|---|---:|---:|
+| Title only (current) | 0.653 | 0.235 |
+| First pages (`_p2`) | 0.692 | 0.481 |
+| GROBID full text | 0.687 | 0.471 |
+
+The neighbour sets are almost completely different (agreement 0.23). Whether this
+helps the LLM output is untested. `--knn-real-text` is therefore the first run in
+tonight's queue.
+
+### 5.3 Queued (R21 night lanes, `scripts/night_r21.sh`)
+
+Each run changes one factor against the lvlsys2 baseline (DS 0.6192 / Qwen 0.6058).
+All runs also write the quote-drop audit (`--log-quote-drops`): it lists every label
+that the verbatim-quote check removed.
+
+| Tag | Flag | Providers tonight | SAIA calls |
+|---|---|---|---:|
+| knnrt | `--knn-real-text` | DS + Qwen | 100 |
+| lvlsys3 | `--level-systematics-v3` (R13 v3) | DS + Qwen | 100 |
+| trc | `--taxa-rank-convention` (R7b) | Qwen; DS next night | 0 |
+| stq | `--shared-taxa-quote` (R2b) | Qwen; DS next night | 0 |
+| fss | `--field-specific-selfcheck` (S5) | Qwen; DS next night | 0 |
+| rat | `--rules-after-text` | Qwen; DS next night | 0 |
+| nbst | `--neighbor-stats` | Qwen; DS next night | 0 |
+
+SAIA budget tonight: R18 100 + R15/R16 200 + R21 200 = 500 of 800. 300 stay for the
+daytime. Per-run report: `scripts/ofat_report.py` (per-field F1 / P / R / FP / FN
+deltas with a bootstrap interval).
+
+Armed before this triage: R15 + R16 (01:30 UTC, `scripts/night_runner_fixes.sh`) and
+R18 on DS (resumes after the SAIA reset).
+
+### 5.4 Noted for later (needs a night or a build)
+
+<details>
+<summary>Open items with prerequisites (click to open)</summary>
+
+1. **Learned label filter.** Run the flagship on ~300 train papers per provider with
+   `--knn-exclude-self`. Then train a small per-label classifier (LLM emitted, quote
+   length, stacker score, label count, document type, DS–Qwen agreement) with
+   thresholds from train-OOF. It targets the over-emission of level, species_group
+   and ecosystem_type = 202 of the 251 C1 errors. Cost: 300 SAIA + 300 HU calls.
+2. **Extra-dev validation of g10_9.** Run flagship and composite on the 98 fetched
+   OA papers. Leave one component out at a time, with a bootstrap, once on all papers
+   and once without audit-flagged papers. This decides the final submission.
+3. **Dedicated taxa call over more text** (taxa-only prompt and few-shots, abstract +
+   methods + results + tables, map-reduce for long papers). It reaches at most the 31
+   names beyond 16k. Build only if R2b, R7b and S5 leave names low.
+4. **Candidate ranker** (gnfinder or regex binomials, GBIF genus whitelist,
+   bibliography excluded, LightGBM on train-OOF). Ceiling: 70 % of gold names are in
+   the parsed text.
+5. **Targeted second pass with new triggers** (collective emitted, providers disagree,
+   many candidates). The old empty-field trigger fired 0 times.
+6. **Cap 10 → 20.** Only for papers with more than 10 names. A one-line variant.
+7. **Convention engine.** Move stable rules (dash, rank, floodplain, breadth) from the
+   prompt into deterministic post-processing. A refactor; no score gain by itself.
+8. **LLM arbiter** (accept DS / Qwen / neither / both, small hand-checked sample
+   first). Deprioritized: the free stacker vote resolves the same disagreements with
+   zero gain.
+
+</details>
+
+### 5.5 Already tested before these analyses (do not re-run)
+
+<details>
+<summary>Existing verdicts for ideas the analyses proposed as new (click to open)</summary>
+
+- Role-aware section budget: `--role-budget` (28k, Methods/Results weighted) −1.4 C1
+  on DeepSeek → dropped. A 16k variant with table extraction is a new parameterisation,
+  low priority.
+- Hybrid retrieval by document type: `--doctype-knn` −0.4 C1 (C2b +1.1);
+  `--field-retrieval` −1.4 C1 on Qwen.
+- German pairing as a prompt rule: `--german-pairing-names` +0.7 (Qwen) / −1.6 (DS);
+  `--german-glossary` fill +8 labels.
+- Strict quote per label: `--per-label-quotes` −2.0 / −5.4 C1. R2b now tests the other
+  direction.
+- Level decision guide: `--level-fold` −1.9 / −0.8.
+- Stacker-threshold pruning of level: ±0.0.
+- R17 habitat appendix, R19 verbatim-first names, index decoding, per-label habitat
+  verdicts (R10), self-consistency substitution, whole-record unions, journal/year
+  priors, fine-tuning on 908 examples.
+
+</details>
