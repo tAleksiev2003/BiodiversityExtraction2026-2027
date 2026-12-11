@@ -66,6 +66,15 @@ from src.evaluation.evaluator import C1_FIELDS, extract_field_set  # noqa: E402
 N_BOOT = 2000
 NEUTRAL = 0.05  # stacker score assumed for labels the stacker has no column for
 
+# Encoder suites the real stacker draws from (scripts/c1_oof_meta_stacker.py,
+# ENCODER_CANDIDATES). Pinned on purpose: a plain name glob also catches suites that
+# are not stacker members (the e5_large runs), and every stacker number would then
+# depend on whatever happens to be in outputs/c1_encoders.
+STACKER_ENCODERS = (
+    "e5_base_firstpages", "e5_base_grobid", "e5_small_firstpages", "e5_small_grobid",
+    "gbert_base_firstpages", "gbert_base_grobid", "mdeberta_v3_firstpages", "mdeberta_v3_grobid",
+)
+
 
 def load_jsonl_map(path: Path) -> dict[str, dict]:
     """Reads a JSONL file into an id -> record map."""
@@ -82,11 +91,17 @@ def field_set(rec: dict, field: str) -> set[str]:
 
 
 class Stacker:
-    """Mean dev scores + mean Train-OOF thresholds of all finished encoders of one field."""
+    """Mean dev scores + mean Train-OOF thresholds of the stacker encoder suites of one field.
+
+    Only suites named in `STACKER_ENCODERS` are read, so the result does not change
+    when unrelated encoder runs appear in outputs/c1_encoders.
+    """
 
     def __init__(self, repo: Path, field: str):
         mats, thrs, labels, dev_ids = [], [], None, None
-        for d in sorted(glob.glob(str(repo / f"outputs/c1_encoders/c1_{field}_*_5ep"))):
+        self.members: list[str] = []  # encoder suites that were really averaged
+        for name in STACKER_ENCODERS:
+            d = str(repo / f"outputs/c1_encoders/c1_{field}_{name}_5ep")
             hits = glob.glob(d + "/*_dev_scores.npz")
             if not hits:
                 continue
@@ -97,6 +112,7 @@ class Stacker:
                 labels, dev_ids = labs, ids
                 mats.append(np.asarray(z["dev_scores"], dtype=np.float64))
                 thrs.append(np.asarray(z["thresholds"], dtype=np.float64))
+                self.members.append(name)
                 continue
             if set(labs) != set(labels) or set(ids) != set(dev_ids):
                 continue
@@ -104,6 +120,7 @@ class Stacker:
             row = {zid: i for i, zid in enumerate(ids)}
             mats.append(np.asarray(z["dev_scores"], dtype=np.float64)[np.ix_([row[x] for x in dev_ids], col)])
             thrs.append(np.asarray(z["thresholds"], dtype=np.float64)[col])
+            self.members.append(name)
         self.ok = bool(mats)
         if not self.ok:
             return
@@ -225,7 +242,13 @@ def main() -> None:
     lines: list[str] = ["# C1 arbiter ceiling (zero API calls)\n",
                         "DS = DeepSeek-4.1 flagship, QW = Qwen3.6-27B flagship, stacker = encoder ensemble with its "
                         "Train-OOF thresholds. Each strategy replaces ONE leaderboard field; the C1 delta carries a "
-                        f"paired bootstrap over the 100 Dev papers ({N_BOOT} draws). Audit-flagged papers: {len(flagged & set(ids))}.\n"]
+                        f"paired bootstrap over the 100 Dev papers ({N_BOOT} draws). Audit-flagged papers: {len(flagged & set(ids))}.\n",
+                        "Stacker encoder suites averaged per field (pinned, `STACKER_ENCODERS`): "
+                        + "; ".join(f"{name} = {', '.join(stack[key].members)}"
+                                    for name, key in (("habitat", "habitat"), ("level", "biodiversity_level"),
+                                                      ("ecosystem_type", "ecosystem_type"),
+                                                      ("species_group", "taxa.species_group")))
+                        + ".\n"]
     summary_rows: list[str] = []
 
     for field in C1_FIELDS:

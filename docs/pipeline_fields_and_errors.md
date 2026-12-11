@@ -47,7 +47,7 @@ Dev-100 is our benchmark; the 908 train records are the only training signal; th
 | **II. Retrieve (RAG few-shots)** | Bilingual char-n-gram **TF-IDF** (word-frequency vectors) **kNN** (nearest-neighbour search) over the 908 train gold records picks the **3 most textually similar train papers**. Their titles + full gold records go into the prompt as "How the database labelled similar documents". Note: the train side of this index has been TITLE-only so far (section 5.2). | CPU, ms |
 | **III. One LLM call** | The v4 prompt (section 3 below) = task + field lists + hard rules R1–R8 (+R13v2) + reasoning steps S1–S5 + the 3 few-shots + **the first ~16,000 chars of sectioned text**. One call per paper, temperature 0. Providers: SAIA DeepSeek-4.1 (`saia / deepseek-v4.1-flash-1017`) and HU Qwen3.6-27B (`hu / hu-reasoning`). | 1 API call/paper |
 | **IVa. Megabook handling** | 23 very large documents (>250 KB text) get a 90,000-char head-tail-middle window instead of 16k. | prompt only |
-| **IVb. 16-encoder quality fallback (`qfallback`)** | 16 small encoders (12× multilingual-e5, 4× gbert-base, self-trained, 5-fold train-OOF) score every field from text alone. If the LLM answer fails the quality gate (e.g. invalid enum, broken JSON), the stacker's OOF-LogReg labels replace that field. | CPU |
+| **IVb. Encoder-stack post-processing (phases 7–9)** | 16 small encoders (12× multilingual-e5, 4× gbert-base, self-trained, 5-fold train-OOF) score every field from text alone. Together they are called "the stacker". Their labels are merged into the LLM answer. As implemented in `scripts/phase9_generalizable_assembly.py`: **habitat is always the stacker's habitat**; biodiversity_level keeps the LLM labels and adds stacker labels with a score ≥ min(0.95, threshold + 0.20); ecosystem_type takes the stacker's pairs only where the LLM pairs are empty. Phases 7 and 8 before it replace habitat and ecosystem type with a 12-encoder stacker and re-ask the ecosystem term 3× (majority vote). On Dev the plain LLM call scores C1 0.6192 and the finished flagship 0.7013 (section 5.9). | CPU |
 | **IVc. OOF service gate** | A train-learned LogReg gate (threshold 0.53 from train-OOF) deletes ecosystem_service predictions on papers where the stacker says "this paper has no service". Services are the noisiest field (only ~22 % of train papers have any). | CPU |
 | **IVd. 3× self-consistency `eco_term`** | The ecosystem_type term is re-asked 3× with sampling; majority vote wins. | +2 calls on some papers |
 | **IVe. Verbatim-quote check + JSON repair** | Every label must carry a 3–60-word verbatim quote from the text; labels with dead quotes are dropped. Malformed JSON is repaired field by field. Enum values are mapped back if the model paraphrased. | CPU |
@@ -341,7 +341,15 @@ cases where both providers agree and are both wrong. All of it is measured in
 `outputs/offline_arbiter/c1_arbiter_ceiling.md`. Categories and terms are always
 combined as (category, term) pairs in a record, never on their own.
 
-**F1 with (TP / FP / FN). Base = DeepSeek flagship:**
+**F1 with (TP / FP / FN). Base = DeepSeek flagship.**
+
+Three names in this section need a definition, because they are not what they
+sound like. "DeepSeek" is the flagship **composite**: the LLM call plus the
+encoder-stack post-processing of phases 7–9 (C1 0.7013). "Qwen" is the Qwen
+composite `qwen27b_lvlsys2_post_oofmeta_hab_hier_ecoterm` (C1 0.6738). "Stacker" is
+the mean of the stacker's encoder suites with their Train-OOF thresholds; the list
+of suites is fixed in the scripts (`STACKER_ENCODERS`). The plain LLM calls score
+0.6192 (DeepSeek) and 0.6058 (Qwen), see section 5.9.
 
 | strategy | habitat | biodiversity_level | eco category | eco term | species_group |
 |---|---|---|---|---|---|
@@ -367,9 +375,22 @@ The pair-level versions gave the same picture.
 | species_group | 78 | 24 of 40 | 25 of 27 |
 | **all C1 fields** | — | **98 of 152** | **94 of 99** |
 
-192 of the 251 C1 errors (76 %) are made by both models in the same way. Both get
-the same prompt, so their errors are correlated. An arbiter between the two has
-almost nothing to decide.
+192 of the 251 C1 errors (76 %) are made by both models in the same way. Two things
+make the two systems alike: they get the same prompt, **and both run the same
+encoder-stack post-processing**. Section 5.9 splits the shared errors by where they
+enter the pipeline. An arbiter between the two has almost nothing to decide.
+
+<details><summary>Reproducibility note on the stacker rows (2026-12-11)</summary>
+
+The three analysis scripts used to take every encoder run whose name matched a
+pattern. The `e5_large` runs are not part of the stacker. With them averaged in,
+every stacker row moved (for example category 0.826 → 0.787 on Dev, and the
+species_group stacker fell from 0.626 to 0.161, because the rule "mean score ≥ mean
+threshold" breaks when one member has thresholds near 1). The scripts now read a
+fixed list (`STACKER_ENCODERS`) and print it at the top of each report. With the
+list, all three reports in `outputs/offline_arbiter/` reproduce exactly.
+
+</details>
 
 **Ceilings (oracles on Dev-100):**
 
@@ -415,7 +436,9 @@ would give the power to decide. Dev-100 stays for the final check.
 | audit-flagged (33 papers) | 99 (48 false, 51 missed) | 29 |
 
 The 93 shared errors on clean papers are the concrete target: both models fail the
-same way on a correctly labelled paper.
+same way on a correctly labelled paper. Section 5.9 says what they are: 64 are made
+by the plain LLM calls too, 29 are introduced by the post-processing, and only 23
+are both a model decision and an LLM error.
 
 - biodiversity_level: Zusammensetzung der Artengemeinschaft is emitted wrongly 8
   times and missed 4 times; Artenvielfalt 4 false; Habitatdiversität 3 missed. The
@@ -481,3 +504,177 @@ is read.
   Dev-only until a Train audit exists.
 - **What the sample mirrors.** Share with any level 0.600 (population 0.584), any
   taxa 0.750 (0.733), any ecosystem_type 0.500 (0.500), any service 0.197 (0.223).
+- **One caveat, added before any result was read.** Train papers are not Dev papers:
+  Dev has about twice the share of long documents (41 % with 25 pages or more, against
+  19 %). A rule can lose on Train-300 and still be right for the test set if the test
+  set looks like Dev. Where Train-300 and Dev disagree, the question is open, and only
+  a pair of CodaBench uploads can answer it (section 5.9).
+
+### 5.9 Why both systems make the same mistakes: cause and origin of the 93 shared errors
+
+**What was done.** Three read-only agents (no API calls) read the parsed full text of
+the papers and classified each of the 93 shared errors on the 67 audit-clean Dev
+papers. Is it a wrong decision by the model, a convention of the gold labels, or text
+that is missing? Every row carries a verbatim quote. `scripts/verify_error_causes.py`
+then checked every row without a model. All 93 rows are real shared errors of the two
+composites, and every quote is in the parsed text (87 word for word, 6 rows say
+honestly "no evidence in the text"). Files are in `outputs/c1_error_causes/`.
+
+**Causes.** "Gold convention" means the models read the paper in a defensible way and
+the database labels it differently (for example: one headline level per paper, or
+Wadden Sea work annotated as "Benthal der Nordsee").
+
+| field | rows | gold convention or doubtful gold | model decision | text or parse problem |
+|---|---:|---:|---:|---:|
+| biodiversity_level | 24 | 15 | 8 | 1 |
+| taxa.species_group | 25 | 9 | 12 | 4 |
+| ecosystem_type | 32 | 17 | 13 | 2 |
+| habitat | 12 | 4 | 6 | 2 |
+| **all** | **93** | **45 (48 %)** | **39 (42 %)** | **9 (10 %)** |
+
+The agents were sure in 51 rows, fairly sure in 41, unsure in 1.
+
+<details><summary>Primary cause per field (the table above is these rows summed)</summary>
+
+| primary cause | level | species_group | eco_type | habitat | all |
+|---|---:|---:|---:|---:|---:|
+| GOAL_MISREAD (wrong document type or subject) | 1 | 6 | 7 | 1 | 15 |
+| INDICATOR_MAPPING (right words, wrong label) | 7 | 4 | 4 | 1 | 16 |
+| BACKGROUND_VS_SUBJECT (background mention taken as subject) | 0 | 2 | 2 | 3 | 7 |
+| MODEL_KNOWLEDGE_GAP | 0 | 0 | 0 | 1 | 1 |
+| GOLD_CONVENTION | 10 | 7 | 15 | 2 | 34 |
+| GOLD_SUSPECT (gold looks wrong) | 5 | 2 | 2 | 2 | 11 |
+| MISSING_EVIDENCE (text is not in the parse) | 1 | 4 | 1 | 1 | 7 |
+| OTHER | 0 | 0 | 1 | 1 | 2 |
+
+</details>
+
+**The important correction: the flagship is not the LLM call.** The submitted
+flagship is built in stages. `scripts/flagship_stage_trace.py` measures each stage on
+Dev-100:
+
+| stage, DeepSeek side | C1 | habitat | level | eco category | eco term | species_group |
+|---|---:|---:|---:|---:|---:|---:|
+| plain LLM call (`…_biknn_lvlsys2`) | 0.6192 | 0.773 | 0.431 | 0.661 | 0.571 | 0.660 |
+| + phase 7 (12-encoder stacker for habitat and ecosystem type) | 0.6718 | 0.800 | 0.453 | 0.791 | 0.633 | 0.683 |
+| + phase 8 (16-encoder habitat, level union, 3× eco-term vote) | 0.6882 | 0.826 | 0.458 | 0.760 | 0.714 | 0.683 |
+| + phase 9 = flagship (`g10_1`) | 0.7013 | 0.821 | 0.506 | 0.765 | 0.713 | 0.702 |
+
+The Qwen side goes from 0.6058 (plain call) to 0.6738 (composite). So 8.2 of the
+flagship's 70.1 C1 points come from the post-processing, not from the prompt. That
+changes what an "error analysis of our model" means.
+
+**The post-processing is lossy.** Counted per label over all 100 Dev papers:
+
+| side | field | errors of the plain LLM call | fixed by the post-processing | correct LLM labels broken by it |
+|---|---|---:|---:|---:|
+| DeepSeek | habitat | 57 | 31 | 23 |
+| DeepSeek | biodiversity_level | 82 | 11 | 7 |
+| DeepSeek | ecosystem_type.category | 38 | 28 | 14 |
+| DeepSeek | ecosystem_type.term | 54 | 32 | 11 |
+| DeepSeek | taxa.species_group | 70 | 19 | 16 |
+| Qwen | habitat | 70 | 48 | 28 |
+| Qwen | biodiversity_level | 78 | 8 | 1 |
+| Qwen | ecosystem_type.category | 30 | 20 | 15 |
+| Qwen | ecosystem_type.term | 47 | 29 | 12 |
+| Qwen | taxa.species_group | 80 | 7 | 3 |
+
+In total the post-processing fixes 121 DeepSeek LLM errors and breaks 71 correct LLM
+labels (Qwen: 112 and 59). It is clearly worth having, but it is not a clean gain.
+
+**Origin of the 93 shared errors.** For every row the script checks the plain LLM
+calls. "LLM" = the plain call already had this error. "post" = the plain call was
+right and the post-processing introduced the error.
+
+| field | rows | both LLM calls already wrong | at least one LLM call was right | of these: both LLM calls were right |
+|---|---:|---:|---:|---:|
+| biodiversity_level | 24 | 24 | 0 | 0 |
+| taxa.species_group | 25 | 21 | 4 | 2 |
+| ecosystem_type | 32 | 16 | 16 | 11 |
+| habitat | 12 | 3 | 9 | 8 |
+| **all** | **93** | **64 (69 %)** | **29 (31 %)** | **21** |
+
+A prompt rule can only reach the 64. Of those, only **23** are also a "model
+decision" (level 8, ecosystem type 5, species_group 10).
+
+**What this means per field.**
+
+- **biodiversity_level.** All 24 are LLM errors. Prompt rules are the right tool
+  here, which is what the R15 and R13-v3 runs of the night test. 15 of the 24 follow a
+  gold convention: one headline level per paper, and reports annotated by their
+  subject rather than by what they measure.
+- **habitat.** 9 of 12 are made by the post-processing. In phase 9 the habitat of
+  every paper is set to the stacker's habitat (line 127 of the phase-9 script). A
+  habitat prompt rule cannot change the flagship. Example 25RIYD2C: both LLM calls
+  said "Agrar- und Offenland, Wald"; the post-processing added "Boden" and "Urbane
+  Räume"; gold is "Agrar- und Offenland" only.
+- **ecosystem_type.** 16 of 32 come from the post-processing. Example XQ7DW4VS
+  (bats): the plain LLM call had the gold term "Bauwerke". The phase-7 stacker
+  replacement dropped it, and the 3× eco-term vote of phase 8 then filled in a forest
+  term and a field term. 17 of the 32 are gold conventions. One thing is clean here:
+  in the gold every term appears under exactly one category (30 terms, Train and
+  Dev), and no predicted pair breaks that rule.
+- **taxa.species_group.** 21 of 25 are LLM errors. The clearest block is 6 false
+  groups on a policy audit and a pesticide chapter, where organisms appear only as
+  statistics or victims (4BAX6GKK, 5XHDHCIQ). The mite paper NZ7ETG2K, which the agent
+  used as its main example for a "mites are not insects" rule, is a post-processing
+  error: both LLM calls had "Andere Wirbellose" right.
+
+**How much is reachable.** Fixing all 23 prompt-reachable rows would give C1 0.7273
+(+0.026). That is an oracle, not a plan. Fixing a third of them, chosen at random, is
+worth +0.008. Fixing all 93 would give 0.8201 (+0.119).
+
+**Rule candidates from the 23 rows.** None is built. Each one is first checked
+against the Train gold, then run as one factor on both providers after tonight's
+queue.
+
+1. Policy, audit and chemical reviews: organisms that appear only as victims,
+   statistics or examples are not the studied taxa (6 rows).
+2. Molecular-method words (DGGE, 16S, "functional genes", ARB, phylogenetic
+   placement) point to genetic and phylogenetic diversity, not to function or
+   community composition (3 rows, ASEHVK97).
+3. "Compositional heterogeneity" of a landscape is not the composition of a
+   community (1 row, WW9EZUVE).
+4. Algae belong to "Andere" (1 row). The gold is not consistent here, so the Train
+   gold decides whether this rule exists at all.
+
+**Do the post-processing rules hold on Train papers?** A scratch check applied the
+rules that phase 9 implements in code to the plain DeepSeek call on both sets: Dev-100
+and the untouched Holdout-50. The stacker is the pinned mean of its encoder suites
+with out-of-fold scores on the holdout, a stand-in for the real 16-encoder stacker.
+Field F1 before → after the rule:
+
+| phase-9 rule | Dev-100 | Holdout-50 (Train) | Holdout dC1 [95 % interval] |
+|---|---|---|---:|
+| habitat := stacker habitat | 0.773 → 0.803 (+0.030) | 0.803 → 0.729 (−0.074) | −0.0143 [−0.0345, +0.0035] |
+| level: LLM labels + high-confidence stacker labels | 0.431 → 0.449 (+0.018) | 0.529 → 0.500 (−0.029) | −0.0056 [−0.0109, −0.0013] |
+| eco category from the stacker where the LLM is empty | 0.661 → 0.678 (+0.017) | 0.667 → 0.635 (−0.032) | −0.0064 [−0.0148, +0.0000] |
+| eco term from the stacker where the LLM is empty | 0.571 → 0.561 (−0.010) | 0.576 → 0.528 (−0.048) | −0.0096 [−0.0208, −0.0013] |
+
+On Dev three of the four rules help. On the only untouched set all four hurt, two of
+them beyond their interval. Two readings exist, and both can be true at once.
+
+- The rules were picked on Dev. Part of the 8.2 points is a selection effect.
+- Train papers are different from Dev papers. In long documents the LLM sees only
+  the first 16,000 characters, and the stacker reads other parts. Dev has twice the
+  share of long documents, and the test set may look like Dev.
+
+This is the biggest open risk of the current submission. The Dev numbers of the
+composite are real, but they are not independently confirmed.
+
+**What changes in the queue.**
+
+1. Unchanged: tonight's runs. R15 and R13-v3 target the level field, where 24 of 24
+   shared errors are LLM errors.
+2. New, first thing after Train-300: a learned gate "LLM or stacker" per paper and
+   field. Training data are the Train-300 plain calls plus the out-of-fold stacker
+   scores, which exist for all 908 Train papers. Check on the Holdout-50, final check
+   on Dev. This is rule 2 of section 5.8.
+3. New: make phases 7 and 8 reproducible. Their assembly scripts are not in the repo,
+   only their outputs. Phase 9 is scripted. The two steps must be rebuilt so that they
+   reproduce the stored Dev outputs, then they can run on Train-300.
+4. Decision for Lennard: one pair of CodaBench uploads should differ only in the
+   post-processing (composite against plain LLM call). Only the test score can show
+   whether the 8.2 points are real on the test set.
+5. Lower priority now: habitat prompt rules, because the flagship's habitat does not
+   come from the LLM.

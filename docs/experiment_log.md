@@ -801,3 +801,47 @@ Train-300 prioritised; no new general prompt work; shared-error causes analysed 
   Regression guard only, never a selection set.
 - **Cause classification started** for the 93 shared errors on audit-clean papers (three read-only
   agents, zero API calls; results in `outputs/c1_error_causes/`).
+
+### 2026-12-11 night — shared-error causes verified, and where each error enters the pipeline
+
+The three read-only agents finished classifying the 93 shared C1 errors on the 67 audit-clean Dev
+papers (zero API calls). `scripts/verify_error_causes.py` checked every row without a model: 93 of
+93 are real shared errors of the two composites; 87 evidence quotes are verbatim in the parsed text,
+6 rows declare "no evidence in the text", 0 are missing. Full write-up with all tables:
+`docs/pipeline_fields_and_errors.md` §5.9.
+
+- **Causes (primary cause of 93 rows):** gold convention or doubtful gold 45 (48 %), model decision
+  39 (42 %), text or parse problem 9 (10 %). Agents were sure in 51 rows, fairly sure in 41.
+- **The flagship is not the LLM call.** New tool `scripts/flagship_stage_trace.py`. Plain DeepSeek
+  call C1 0.6192 → phase 7 0.6718 → phase 8 0.6882 → phase 9 (flagship) 0.7013; Qwen 0.6058 → 0.6738.
+  So 8.2 of the flagship's 70.1 C1 points come from encoder-stack post-processing. On Dev it fixes
+  121 DeepSeek LLM errors and breaks 71 correct LLM labels (Qwen: 112 / 59).
+- **Origin of the 93 shared errors:** 64 are made by both plain LLM calls too; 29 involve the
+  post-processing, in 21 of them both plain LLM calls were right. habitat 9 of 12, ecosystem_type
+  16 of 32, species_group 4 of 25, level 0 of 24. Only **23 rows** are both a model decision and an
+  LLM error — the reachable set for prompt rules (oracle if all were fixed: +0.026 C1; a random
+  third: +0.008).
+- **Same phase-9 rules on Dev and on the untouched Holdout-50** (scratch run, plain DeepSeek call,
+  pinned stacker with out-of-fold scores on the holdout; field F1 before → after). Dev: habitat
+  0.773 → 0.803 (+0.030), level 0.431 → 0.449 (+0.018), eco category 0.661 → 0.678 (+0.017), eco
+  term 0.571 → 0.561 (−0.010). Holdout-50: habitat 0.803 → 0.729 (dC1 −0.0143 [−0.0345, +0.0035]),
+  level 0.529 → 0.500 (−0.0056 [−0.0109, −0.0013]), category 0.667 → 0.635 (−0.0064
+  [−0.0148, +0.0000]), term 0.576 → 0.528 (−0.0096 [−0.0208, −0.0013]). Three of four rules help on
+  Dev, all four hurt on the only untouched set. The composite's Dev gain is real on Dev but not
+  independently confirmed: Dev selection and a Train-versus-Dev distribution difference are both
+  possible. **Open decision for Lennard:** one pair of CodaBench uploads that differs only in the
+  post-processing.
+- **Reproducibility fix:** the encoder list of the stacker is now pinned (`STACKER_ENCODERS`) in
+  `scripts/c1_arbiter_ceiling.py`, `scripts/holdout_train_check.py` and
+  `scripts/offline_provider_arbiter.py`, and each report prints it. Without the pin a name pattern
+  also averaged in the `e5_large` runs (not stacker members) and every stacker row moved (Dev
+  category 0.826 → 0.787, species_group stacker 0.626 → 0.161). With the pin all three stored reports
+  in `outputs/offline_arbiter/` reproduce exactly; no number in the earlier entries changes.
+- **Queue changes:** tonight is unchanged (R15 / R13-v3 target the level field, where 24 of 24
+  shared errors are LLM errors). New, first after Train-300: a learned "LLM or stacker" gate per
+  paper and field (pre-registered rule 2 of §5.8). New: phases 7 and 8 exist only as outputs, their
+  assembly code is not in the repo — rebuild them as scripts that reproduce the stored Dev outputs.
+  Habitat prompt rules are deprioritised (the flagship's habitat does not come from the LLM). Four
+  rule candidates from the 23 reachable rows are noted in §5.9; each is checked against Train gold
+  before any run.
+- Nothing in the experimental pipeline was changed in this entry.

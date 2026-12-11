@@ -63,6 +63,13 @@ from src.evaluation.evaluator import ALL_EVAL_FIELDS, C1_FIELDS, evaluate_predic
 C1_IDX = [ALL_EVAL_FIELDS.index(f) for f in C1_FIELDS]
 TAXA_SUBS = ("species_group", "scientific_name", "german_name")
 N_BOOT = 2000
+# Encoder suites the real stacker draws from (scripts/c1_oof_meta_stacker.py,
+# ENCODER_CANDIDATES). Pinned so that the numbers do not depend on which encoder runs
+# happen to be in outputs/c1_encoders (the e5_large runs are not stacker members).
+STACKER_ENCODERS = (
+    "e5_base_firstpages", "e5_base_grobid", "e5_small_firstpages", "e5_small_grobid",
+    "gbert_base_firstpages", "gbert_base_grobid", "mdeberta_v3_firstpages", "mdeberta_v3_grobid",
+)
 
 
 def load_jsonl_map(path: Path) -> dict[str, dict]:
@@ -98,13 +105,17 @@ def taxa_key(t: dict) -> tuple[str, str, str]:
 
 
 def load_stacker(field: str, repo: Path) -> tuple[list[str], list[str], np.ndarray, np.ndarray] | None:
-    """Mean dev scores + mean Train-OOF thresholds of all finished encoders of a field.
+    """Mean dev scores + mean Train-OOF thresholds of the stacker encoder suites of a field.
+
+    Only suites named in `STACKER_ENCODERS` are read, so the result does not change
+    when unrelated encoder runs appear in outputs/c1_encoders.
 
     Returns (dev_ids, labels, scores[100 x L], thresholds[L]) or None when no encoder
     published dev scores for the field.
     """
     mats, thrs, labels, dev_ids = [], [], None, None
-    for d in sorted(glob.glob(str(repo / f"outputs/c1_encoders/c1_{field}_*_5ep"))):
+    for name in STACKER_ENCODERS:
+        d = str(repo / f"outputs/c1_encoders/c1_{field}_{name}_5ep")
         hits = glob.glob(d + "/*_dev_scores.npz")
         if not hits:
             continue
