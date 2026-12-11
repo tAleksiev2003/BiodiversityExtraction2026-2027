@@ -729,6 +729,84 @@ class FieldShotRetriever:
         return examples
 
 
+class NegativeShotRetriever:
+    """Mirror image of FieldShotRetriever: retrieves the MOST SIMILAR Train papers
+    whose gold is EMPTY in a given field (OFAT --negative-few-shots).
+
+    Standard kNN anchors are document-similar papers, and the field-focused index only
+    contains positives, so the prompt never shows the far more common database decision
+    "this field stays empty". Gold-emptiness is taken from `data/gold/train.jsonl`
+    (no Dev fitting); the index is a plain TF-IDF neighbour search over the empty-only
+    sub-corpus, i.e. the same retrieval mechanics as the positive index.
+    """
+
+    def __init__(
+        self,
+        train_records: dict[str, dict[str, Any]],
+        train_text_dir: Path,
+        fields: tuple[str, ...] = ("biodiversity_level", "ecosystem_service"),
+        min_pool: int = 50,
+    ):
+        self.train_records = train_records
+        self.train_text_dir = train_text_dir
+        self.indexes: dict[str, tuple[list[str], Any, Any]] = {}
+        for field in fields:
+            # Empty gold = [] / missing / only empty strings.
+            ids = [
+                zid for zid, rec in sorted(train_records.items())
+                if not [v for v in (rec.get(field) or []) if str(v).strip()]
+            ]
+            if len(ids) < min_pool:
+                continue  # too few negatives to be representative
+            docs = [_load_corpus_text(zid, train_records[zid], train_text_dir) for zid in ids]
+            vectorizer = TfidfVectorizer(
+                max_features=15000, analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True
+            )
+            self.indexes[field] = (ids, vectorizer.fit_transform(docs), vectorizer)
+
+    def retrieve(self, query_text: str, field: str, k: int = 1) -> list[dict[str, Any]]:
+        """Returns up to k negative examples: {title, field, text} for `field`."""
+        if field not in self.indexes:
+            return []
+        ids, matrix, vectorizer = self.indexes[field]
+        sims = cosine_similarity(vectorizer.transform([query_text]), matrix).ravel()
+        top = np.argsort(-sims)[:k]
+        examples = []
+        for i in top:
+            rec = self.train_records[ids[int(i)]]
+            examples.append(
+                {
+                    "title": str(rec.get("bibtex_title") or "")[:180],
+                    "field": field,
+                    # Short excerpt only: the block must stay compact (<= 800 chars).
+                    "text": self._excerpt(ids[int(i)], rec)[:800],
+                }
+            )
+        return examples
+
+    def _excerpt(self, zot_id: str, rec: dict[str, Any]) -> str:
+        """Compact excerpt for the prompt block, independent of the retrieval text.
+
+        The shared `_load_corpus_text` helper only reads `<id>.txt`; the Train cache
+        stores first pages as `<id>_p2.txt`, so the retriever's own similarity matrix
+        would otherwise fall back to title+abstract (~100 chars). For the *shown*
+        example a real first-page excerpt is much more informative, and touching only
+        this loader keeps the existing kNN anchors (and therefore the no-flag
+        baselines DS 0.6102 / Qwen 0.6163) bit-identical.
+        """
+        for name in (f"{zot_id}_p2.txt", f"{zot_id}.txt"):
+            p = self.train_text_dir / name
+            if p.exists():
+                raw = p.read_text(encoding="utf-8", errors="ignore")[:4000]
+                # First pages start with journal/header boilerplate; start at the
+                # abstract marker when there is one, otherwise keep the opening.
+                m = re.search(r"\b(Abstract|ABSTRACT|Summary|Zusammenfassung|Kurzfassung)\b", raw)
+                if m and m.start() < 3000:
+                    raw = raw[m.start():]
+                return " ".join(raw.split())
+        return " ".join(str(_load_corpus_text(zot_id, rec, self.train_text_dir)).split())
+
+
 class EcoTermMenuPredictor:
     """
     Train-only char_wb (3-5) TF-IDF + OneVsRest balanced LogisticRegression model
@@ -1253,6 +1331,48 @@ def format_v4_examples(few_shot_examples: list[dict[str, Any]], max_taxa: int = 
     return "\n\n".join(blocks)
 
 
+# Why the database leaves a field empty - one plain-language sentence per field,
+# used by the negative few-shot block so the model sees a CONVENTION, not just [].
+NEGATIVE_EMPTY_REASONS = {
+    "biodiversity_level": "the study did not measure or compare any diversity concept",
+    "ecosystem_service": "the study did not itself examine or quantify a service",
+}
+
+
+def format_negative_examples(negative_shots: dict[str, list[dict[str, Any]]], text_chars: int = 800) -> str:
+    """Renders compact NEGATIVE few-shots (OFAT --negative-few-shots).
+
+    Each entry is `{"field", "text", "title"}` produced by NegativeShotRetriever:
+    a Train paper whose gold is EMPTY in that field but whose text is similar to the
+    target document. The block is deliberately short (<= 800 text chars per example,
+    at most one example per field) so it costs ~400 tokens per call.
+    """
+    blocks = []
+    idx = 0
+    for field in ("biodiversity_level", "ecosystem_service"):
+        shots = (negative_shots or {}).get(field) or []
+        if not shots:
+            continue
+        shot = shots[0]  # max one example per field
+        idx += 1
+        excerpt = " ".join(str(shot.get("text") or "").split())[:text_chars]
+        reason = NEGATIVE_EMPTY_REASONS.get(field, "the database recorded no value for this field")
+        blocks.append(
+            f"Training paper {idx}: {json.dumps(shot.get('title') or '', ensure_ascii=False)}\n"
+            f"TEXT: {excerpt}\n"
+            f"RECORD: {field}: [] (the database left it empty because {reason})."
+        )
+    if not blocks:
+        return ""
+    return (
+        "## Negative examples (this is the database convention)\n"
+        "These training papers are textually similar to the document below, yet the database stored "
+        "the field EMPTY. An empty answer is a recorded decision, not a missing annotation.\n\n"
+        + "\n\n".join(blocks)
+        + "\n\n"
+    )
+
+
 # Habitat keyword sets for the evidence appendix (synonym coverage DE+EN).
 HABITAT_KEYWORDS = {
     "Agrar- und Offenland": [r"agrar", r"landwirtschaft", r"acker", r"feld", r"wiese", r"weide",
@@ -1336,6 +1456,8 @@ def build_v4_user_prompt(
     habitat_per_label: bool = False,
     habitat_appendix: bool = False,
     volume_calibration: bool = False,
+    taxa_verbatim_first: bool = False,
+    negative_shots: dict[str, list[dict[str, Any]]] | None = None,
     index_enums: bool = False,
     taxa_group_rules: bool = False,
     level_systematics: bool = False,
@@ -1349,6 +1471,17 @@ def build_v4_user_prompt(
 
     `level_fold` injects a dedicated biodiversity_level decision block (adapted from
     Minh's level_v1 field prompt) into the main prompt instead of using a second call.
+
+    `taxa_verbatim_first` (R19, OFAT) splits the S2 reasoning step into a
+    name-inventory step (S2a: every species/genus mentioned, verbatim) followed by a
+    selection step (S2b: the studied taxa under rule R7). Dev-100 error analysis shows
+    69% of the scientific-name false negatives are abstraction cases: the model
+    answers a concrete species list with group labels ('Plantae', 'Aves').
+
+    `negative_shots` (R20, OFAT) injects one compact NEGATIVE few-shot per
+    over-emitting field: a textually similar Train paper whose gold is EMPTY in that
+    field, shown with a 800-char text excerpt and its empty record. This teaches the
+    database convention "empty is a valid answer" without a threshold change.
     """
     if full_text:
         doc_text = "\n\n".join(f"### SECTION: {s['section_name']}\n{s['text']}" for s in sections)
@@ -1431,6 +1564,13 @@ def build_v4_user_prompt(
                     + "\n\n"
                 )
 
+    # Negative few-shots (OFAT --negative-few-shots): kNN only ever shows positive
+    # neighbours, so the model never sees that the database deliberately leaves a
+    # field empty on textually similar papers. One compact negative example per
+    # over-emitting field (biodiversity_level, ecosystem_service) restores that
+    # convention without touching any threshold.
+    negative_examples = format_negative_examples(negative_shots) if negative_shots else ""
+
     # Per-label habitat verdicts: the main prompt asks the model to check each of the
     # six values independently (default NO, verbatim-quote YES) instead of picking
     # salient ones — dedicated attention per label without a second API call.
@@ -1486,8 +1626,11 @@ def build_v4_user_prompt(
         )
 
     r11 = ""
+    # The reasoning placeholder mirrors the actual step list: with R19 the taxa step is
+    # split into S2a (verbatim name inventory) + S2b (selection).
+    reasoning_tmpl = "S1: ... S2a: ... S2b: ... S3: ... S4: ... S5: ..." if taxa_verbatim_first else "S1: ... S2: ... S3: ... S4: ... S5: ..."
     output_struct = (
-        '{"reasoning": "S1: ... S2: ... S3: ... S4: ... S5: ...", "labels": ['
+        f'{{"reasoning": "{reasoning_tmpl}", "labels": ['
         '{"field": "habitat", "value": "<allowed>", "quote": "<verbatim quote>"}, '
         '{"field": "ecosystem_type", "category": "<allowed>", "term": "<allowed or null>", "quote": "<verbatim quote>"}, '
         '{"field": "biodiversity_level", "value": "<allowed>", "quote": "<verbatim quote>"}, '
@@ -1503,7 +1646,7 @@ def build_v4_user_prompt(
             "scientific/german taxa names remain free text. Copy nothing.\n"
         )
         output_struct = (
-            '{"reasoning": "S1: ... S2: ... S3: ... S4: ... S5: ...", "labels": ['
+            f'{{"reasoning": "{reasoning_tmpl}", "labels": ['
             '{"field": "habitat", "value": 1, "quote": "<verbatim quote>"}, '
             '{"field": "ecosystem_type", "category": 2, "term": 14, "quote": "<verbatim quote>"}, '
             '{"field": "biodiversity_level", "value": 1, "quote": "<verbatim quote>"}, '
@@ -1626,6 +1769,44 @@ def build_v4_user_prompt(
             "habitats, typically 1.\n"
         )
 
+    # R19 (OFAT --taxa-verbatim-first): two thirds of the scientific-name false
+    # negatives on Dev-100 are abstraction cases - the text names concrete species,
+    # but the record carries group labels ("Plantae", "Aves", "Insekten"). The rule
+    # only restates the database convention that taxa entries are concrete names.
+    r19 = ""
+    if taxa_verbatim_first:
+        r19 = (
+            "R19 Concrete names: the database records concrete species/genus names. Never abstract a "
+            "species list that the text actually names into a group such as 'Plantae', 'Aves', "
+            "'Insekten' or 'Gefäßpflanzen' - those group words only serve the species_group field. "
+            "A group-level taxa entry is allowed ONLY when the text itself names no concrete taxon "
+            "for that group (a genuine collective mention such as 'macrozoobenthos'), and then set "
+            "collective_term to true.\n"
+        )
+
+    # R20 (OFAT --negative-few-shots): kNN few-shots are positive-only. The block
+    # itself is emitted by format_negative_examples(); this rule just names the
+    # convention the examples illustrate.
+    r20 = ""
+    if negative_shots:
+        r20 = (
+            "R20 Negative examples: the block 'Negative examples (this is the database convention)' "
+            "below shows training papers that are textually similar to this one but were stored with "
+            "an EMPTY field. Empty is a valid and frequent database answer for biodiversity_level "
+            "(~42% of papers) and ecosystem_service (~78% of papers): if this study does not itself "
+            "measure diversity concepts or services, answer [] exactly like those examples.\n"
+        )
+
+    # S2 reasoning step (OFAT --taxa-verbatim-first): a name-inventory step before the
+    # selection step. The inventory forces the model to read concrete names off the text
+    # before it may abstract anything, which is where the sci-name FNs are produced.
+    s2_line = "S2 Organisms -> taxa\n"
+    if taxa_verbatim_first:
+        s2_line = (
+            "S2a List EVERY species/genus name mentioned in the text verbatim (names only, no selection).\n"
+            "S2b From that list, select the studied taxa for the record (rule R7 applies).\n"
+        )
+
     hab_appendix = build_habitat_evidence_appendix(sections) if habitat_appendix else ""
 
     return (
@@ -1657,10 +1838,12 @@ def build_v4_user_prompt(
         f"{r15}"
         f"{r16}"
         f"{r18}"
+        f"{r19}"
+        f"{r20}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
-        "S2 Organisms -> taxa\n"
+        f"{s2_line}"
         "S3 Measurements -> biodiversity_level\n"
         "S4 Services -> ecosystem_service\n"
         "S5 Self-check: verify allowed list, exact quote, main subject (R3); drop failures.\n\n"
@@ -1671,6 +1854,7 @@ def build_v4_user_prompt(
         f"{examples_str}\n\n"
         + (LEVEL_FOLD_BLOCK + "\n\n" if level_fold else "")
         + field_examples
+        + negative_examples
         + f"## Text\n<<<\n{doc_text}\n>>>"
     )
 
@@ -1736,6 +1920,8 @@ def main() -> None:
     parser.add_argument("--habitat-per-label", action="store_true", help="Main prompt: independent per-habitat verdicts (default-NO, quote-evidenced YES) instead of choose-0..n")
     parser.add_argument("--habitat-appendix", action="store_true", help="Evidence appendix: keyword excerpts for all 6 habitats from the FULL text + R17 database convention rule")
     parser.add_argument("--volume-calibration", action="store_true", help="R18: per-field volume calibration referenced to measured gold label volumes (level/eco sparser, taxa names more specific)")
+    parser.add_argument("--taxa-verbatim-first", action="store_true", help="R19: S2a verbatim inventory of every species/genus named, then S2b selects the studied taxa (concrete names, no group abstractions)")
+    parser.add_argument("--negative-few-shots", action="store_true", help="R20: inject one negative kNN example per over-emitting field (similar Train paper with EMPTY biodiversity_level / ecosystem_service)")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1813,6 +1999,9 @@ def main() -> None:
     hab_detector_preds = load_jsonl_by_id(Path(args.habitat_detector_preds)) if args.habitat_detector_preds else None
     eco_term_predictor = EcoTermMenuPredictor(train_records, train_text_dir) if args.eco_term_menu else None
     field_retriever = FieldShotRetriever(train_records, train_text_dir) if args.field_retrieval else None
+    negative_retriever = (
+        NegativeShotRetriever(train_records, train_text_dir) if args.negative_few_shots else None
+    )
     retriever = TrainKNNRetriever(
         train_records,
         train_text_dir,
@@ -1897,6 +2086,8 @@ def main() -> None:
         "_habpl" if args.habitat_per_label else "",
         "_habapp" if args.habitat_appendix else "",
         "_volcal" if args.volume_calibration else "",
+        "_taxv" if args.taxa_verbatim_first else "",
+        "_negfs" if args.negative_few_shots else "",
         "_idx" if args.index_enums else "",
         "_dtknn" if args.doctype_knn else "",
         "_tgrp" if args.taxa_group_rules else "",
@@ -2012,6 +2203,17 @@ def main() -> None:
         eco_term_candidates = (
             eco_term_predictor.predict_top_k(combined_clean_text, k=8) if eco_term_predictor is not None else None
         )
+        # Negative few-shots (OFAT --negative-few-shots): one empty-gold neighbour per
+        # over-emitting field. Retrieved from the same text as the positive anchors, so
+        # the prompt always shows "this similar paper was stored empty" next to "this
+        # similar paper was labelled".
+        negative_shots = None
+        if negative_retriever is not None:
+            negative_shots = {}
+            for shot_field in ("biodiversity_level", "ecosystem_service"):
+                shots = negative_retriever.retrieve(combined_clean_text, shot_field, k=1)
+                if shots:
+                    negative_shots[shot_field] = shots
         if isinstance(client, DryRunMockClient):
             client.mock_context = rec
 
@@ -2033,6 +2235,8 @@ def main() -> None:
                     habitat_per_label=args.habitat_per_label,
                     habitat_appendix=args.habitat_appendix,
                     volume_calibration=args.volume_calibration,
+                    taxa_verbatim_first=args.taxa_verbatim_first,
+                    negative_shots=negative_shots,
                     index_enums=args.index_enums,
                     taxa_group_rules=args.taxa_group_rules,
                     level_systematics=args.level_systematics,

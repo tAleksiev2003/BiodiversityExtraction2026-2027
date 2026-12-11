@@ -658,3 +658,32 @@ Artifacts: `outputs/breadth_gate/` (report, metrics, gate scores, per-paper reco
 predictions), `outputs/breadth_gate_def2/` (rejected definition), `outputs/journal_year_priors/`
 (report, per-journal variance tables, mined rules, per-paper records), `outputs/selfconsistency/`
 (night log now; report/metrics after the 01:30 UTC run).
+
+### 8. Error-direction wave (2026-12-11): level-threshold pruning rejected, two prompt flags queued
+
+Source: the failure-direction analysis of the Phase-9 flagship (`outputs/failure_analysis_best_pipeline.md`).
+C1 fields emit +12-36% too many values, taxa names -33-38% too few (`biodiversity_level` P 0.44 / R 0.60,
+F1 0.506 at flagship C1 0.7013). Three ideas were queued; one is decided offline, two are prompt OFATs.
+
+| Idea | What it does | Measured effect (Dev-100) | Verdict |
+|---|---|---|---|
+| #4 Level-threshold pruning (0 calls) | Average the 4 finished `c1_biodiversity_level_*_dev_scores.npz` (e5-base/e5-small firstpages, e5-base/gbert-base grobid) into one 100x7 score matrix; prune the level values of an existing prediction file with Train-908-OOF per-label thresholds (a), with the OOF threshold of "Zusammensetzung der Artengemeinschaft" only (b), or with a fixed score cutoff 0.30 (c) | flagship (C1 0.7013 / level 0.5063): a **-0.0089** (level 0.4615), b **-0.0042** (0.4853), c **+0.0014** (0.5132); g10_9 fusion (C1 0.7090 / level 0.5371): a **-0.0151**, b **-0.0034**, c **-0.0004**. Mean-of-encoder-thresholds variant: -0.0063 | **rejected** — criterion C1 >= +0.005 not met, so no `g10_10_levelcal.zip` was built |
+| #3 `--taxa-verbatim-first` (`_taxv`, R19) | Splits the S2 reasoning step into S2a "list EVERY species/genus named in the text verbatim (names only)" and S2b "select the studied taxa (R7)"; adds R19 "the database records concrete names - never abstract a named species list to groups like 'Plantae'/'Aves'" | not measured yet (prompt renders; unit-checked) | **queued** in `scripts/night_r19.sh` (DS + Qwen) |
+| #1 `--negative-few-shots` (`_negfs`, R20) | kNN few-shots are positive-only. Per over-emitting field (biodiversity_level, ecosystem_service) the most similar Train paper with EMPTY gold is injected: 800-char text excerpt + `RECORD: field: []` + the reason | not measured yet (prompt renders; unit-checked) | **queued** in `scripts/night_r19.sh` (DS + Qwen) |
+
+Why #4 fails: the ensemble *ranks* level labels well on Dev (per-label AUC 0.75-0.90 for the frequent
+labels), but its absolute scores sit far below the OOF threshold regime (Artenvielfalt dev mean 0.54 vs
+OOF threshold 0.70). A pure threshold veto therefore buys +0.10 precision and loses -0.19 recall on
+`biodiversity_level` (variant a: P 0.44 -> 0.54, R 0.60 -> 0.40). A usable veto needs a meta-model
+recalibrated on the LLM's own score distribution, not raw encoder probabilities. Reproduction (0 API
+calls): `scripts/level_threshold_prune.py --base <flagship_predictions.jsonl> --base
+outputs/codabench_submissions/g10_9_fusion_breadth_rankaware.zip`; artifacts under
+`outputs/level_calibration/` (thresholds npz, per-variant pruned JSONL, report).
+
+Queue: `scripts/night_r19.sh` waits for the next 01:45 UTC window, then for an idle host (the
+self-consistency seeds 42-44 and the fixes runner occupy tonight's quota), then runs the 2x2
+OFAT matrix — DS-4.1 and Qwen3.6-27B, each with `--taxa-verbatim-first` and with
+`--negative-few-shots` — against the no-flag baselines
+`..._saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn` (C1 0.6102) and
+`..._hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball` (C1 0.6163). 400 calls total,
+200 of them on SAIA. Summary lands in `outputs/catchup_queue/r19_night_summary.md`.

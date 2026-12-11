@@ -884,6 +884,23 @@ Full per-field error analysis: [docs/error_analysis_fields.md](docs/error_analys
       - **NEW ALL-TIME BEST 1-Call Single-Provider Pipeline (4 Dec): DeepSeek `biknn + --level-systematics-v2` + zero-API post-stack (`ectl + A2b + hab_v3d_pt + R2d`):** Raw **`C1 0.6192`** (new best raw 1-call LLM); with zero-API post-stack **`C1 0.6590 | C1+C2b 0.5065 | Micro 0.5182`** — **sweeps Minh-DS (`0.6508`, 2 calls, full-doc, GPU-OCR) on ALL FIVE C1 fields simultaneously** (`hab 0.794`, `lvl 0.453`, `eco_cat 0.729`, `eco_term 0.636`, `sp_group 0.683`) in **1 single call/paper**! (`DS_ecomenu+post` also hits **`C1 0.6549 | Micro 0.5378`**.)
       - **Qwen-Best + `--level-systematics` / `--level-systematics-v2` (4 Dec):** `lvlsys+post` hits `C1 0.6268 / C1+C2b 0.5183`; `lvlsys2+post` hits `C1 0.6212 / C1+C2b 0.5319` (`level 0.450`, `services 0.625/0.471`).
       - *Offline reference note (not primary target — requires 2 LLM calls/paper):* combining our own two providers (`DS-Best+R2d` + `HU_lvlsys+post` services + `biodiversity_level` union) reaches `C1 0.6599 / C1+C2b 0.5544 / Micro 0.5274`. **Design decision (4 Dec):** keep 2-provider hybrids as an offline note only and continue optimizing the **1-call single-provider pipeline** (next: DeepSeek 1-call stack confirmation `--level-systematics-v2 --eco-term-menu`). Full report: `outputs/offline_error_fixes/offline_error_fixes.md`.
+4l. **Error-direction wave (11 Dec): level-threshold pruning REJECTED, two prompt flags queued.**
+    The failure analysis says C1 fields emit 12–36% too much while taxa names emit 33–38% too
+    little. (#4) **Calibrated per-label level pruning (0 calls, DONE, rejected):** the 4-encoder
+    level ensemble (e5-base/e5-small firstpages, e5-base/gbert-base grobid) vetoes flagship level
+    values using Train-OOF per-label thresholds — flagship `C1 0.7013 -> 0.6924` (variant a),
+    `0.6971` (only "Zusammensetzung"), `0.7027` (fixed 0.30 cutoff, below the +0.005 criterion);
+    on `g10_9` all three lose (`-0.0151 / -0.0034 / -0.0004`), so no `g10_10` ZIP was built. The
+    ensemble ranks well (Dev AUC 0.75–0.90) but its absolute scores sit below the OOF threshold
+    regime (P +0.10, R −0.19), i.e. a veto would need a meta-model on the LLM's own scores. (#3)
+    **`--taxa-verbatim-first` (`_taxv`, R19)** adds the S2a verbatim name inventory + S2b selection
+    and the "never abstract a named species list to 'Plantae'/'Aves'" rule; (#1)
+    **`--negative-few-shots` (`_negfs`, R20)** injects, per over-emitting field (level, services),
+    the most similar Train paper with EMPTY gold as a compact negative example. Both are
+    unit-checked and armed in `scripts/night_r19.sh` (2×2 DS-4.1 + Qwen3.6-27B, 400 calls, 200
+    SAIA) after tonight's self-consistency/fixes queue. Details: section 8 of
+    [docs/experiment_log.md](docs/experiment_log.md); reproduction:
+    `scripts/level_threshold_prune.py`.
 4i. **Fine-tuning on the 908 (external review suggestion) — TESTED 30 Nov, negative result: keep it closed.**
     QLoRA Qwen2.5-7B on all 908 train papers reaches only **C1 0.2914** after fixing three bugs (target
     truncation, seq budget, missing chat template at inference): below Llama-8B prompted (0.3671) and far
