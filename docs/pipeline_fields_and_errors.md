@@ -331,3 +331,96 @@ R18 on DS (resumes after the SAIA reset).
   priors, fine-tuning on 908 examples.
 
 </details>
+
+### 5.6 Arbiter follow-up: the requested tables, a ceiling, and an independent check
+
+A third analysis asked for four separate arbiter variants (union, intersection,
+2-of-3, confidence arbiter), for TP / FP / FN / P / R / F1 per C1 field, and for the
+cases where both providers agree and are both wrong. All of it is measured in
+`scripts/c1_arbiter_ceiling.py`; full tables are in
+`outputs/offline_arbiter/c1_arbiter_ceiling.md`. Categories and terms are always
+combined as (category, term) pairs in a record, never on their own.
+
+**F1 with (TP / FP / FN). Base = DeepSeek flagship:**
+
+| strategy | habitat | biodiversity_level | eco category | eco term | species_group |
+|---|---|---|---|---|---|
+| DeepSeek | 0.821 (112/23/26) | 0.506 (40/51/27) | 0.765 (39/17/7) | 0.713 (41/21/12) | 0.702 (79/40/27) |
+| Qwen | 0.812 (108/20/30) | 0.450 (29/33/38) | 0.752 (38/17/8) | 0.727 (40/17/13) | 0.627 (64/34/42) |
+| Stacker | 0.803 (100/11/38) | 0.440 (31/43/36) | **0.826 (38/8/8)** | 0.583 (37/37/16) | 0.626 (66/39/40) |
+| Union | 0.811 (114/29/24) | 0.494 (40/55/27) | 0.757 (39/18/7) | 0.712 (42/23/11) | 0.684 (81/50/25) |
+| Intersection | 0.822 (106/14/32) | 0.464 (29/29/38) | 0.760 (38/16/8) | 0.729 (39/15/14) | 0.646 (62/24/44) |
+| 2-of-3 | 0.817 (107/17/31) | 0.504 (34/34/33) | 0.760 (38/16/8) | 0.716 (39/17/14) | 0.702 (72/27/34) |
+| Confidence arbiter | 0.813 (113/27/25) | 0.514 (38/43/29) | 0.757 (39/18/7) | 0.696 (40/22/13) | 0.697 (77/38/29) |
+
+The strategies in this table work on the category set and the term set separately.
+The pair-level versions gave the same picture.
+
+**The two providers agree, and they agree on their mistakes:**
+
+| C1 field | identical DS / Qwen sets (of 100 papers) | DS false labels shared with Qwen | DS missed labels shared with Qwen |
+|---|---:|---:|---:|
+| habitat | 81 | 14 of 23 | 24 of 26 |
+| biodiversity_level | 74 | 29 of 51 | 27 of 27 |
+| eco category | 97 | 16 of 17 | 7 of 7 |
+| eco term | 90 | 15 of 21 | 11 of 12 |
+| species_group | 78 | 24 of 40 | 25 of 27 |
+| **all C1 fields** | — | **98 of 152** | **94 of 99** |
+
+192 of the 251 C1 errors (76 %) are made by both models in the same way. Both get
+the same prompt, so their errors are correlated. An arbiter between the two has
+almost nothing to decide.
+
+**Ceilings (oracles on Dev-100):**
+
+| what a perfect arbiter may do | C1 gain, summed over the 5 fields |
+|---|---:|
+| choose the better provider per paper | +0.017 |
+| choose the best of DS / Qwen / intersection / union / stacker per paper | +0.053 |
+| keep exactly the true labels inside DS ∪ Qwen | +0.164 (C1 0.865) |
+| keep exactly the true labels inside DS ∪ Qwen ∪ stacker | +0.192 (C1 0.894) |
+
+The headroom is in filtering labels, not in choosing a provider. But no available
+signal separates the true labels from the false ones: every threshold and vote
+variant is at zero.
+
+**The one Dev highlight did not survive an independent check.** On Dev the stacker
+alone scores 0.826 on the ecosystem category (DeepSeek 0.765). Realised as pairs
+("stacker gates the pairs") this gave the flagship C1 0.7182 and g10_9 0.7259. The
+same rule was then measured on the 50 Train holdout papers, which were never used
+for a decision (`scripts/holdout_train_check.py`):
+
+| ecosystem_type.category | DeepSeek | stacker | stacker gates the pairs (dC1) |
+|---|---:|---:|---:|
+| Dev-100 | 0.765 | 0.826 | +0.0171 |
+| Train holdout-50 | 0.667 | 0.652 | −0.0027 |
+| Train-OOF, all 908 papers | — | 0.751 | — |
+
+The stacker is more precise but loses recall. It is not better than the LLM in
+general. **Not adopted.** The Dev cell was the best of about 30 cells, which is how
+a winner's curse looks. On the holdout papers no strategy beats DeepSeek on any C1
+field either.
+
+**Rule from this:** a per-field source choice is decided on Train-side runs only.
+The Holdout-50 exists. A run over about 300 Train papers (300 SAIA + 300 HU calls)
+would give the power to decide. Dev-100 stays for the final check.
+
+**Where the remaining C1 errors are** (`outputs/c1_error_targets.csv`):
+
+| paper status | error shared with Qwen | DeepSeek only |
+|---|---:|---:|
+| audit-clean (67 papers) | 93 (50 false, 43 missed) | 30 (28 false, 2 missed) |
+| audit-flagged (33 papers) | 99 (48 false, 51 missed) | 29 |
+
+The 93 shared errors on clean papers are the concrete target: both models fail the
+same way on a correctly labelled paper.
+
+- biodiversity_level: Zusammensetzung der Artengemeinschaft is emitted wrongly 8
+  times and missed 4 times; Artenvielfalt 4 false; Habitatdiversität 3 missed. The
+  R15 and R13-v3 runs tonight target exactly this.
+- taxa.species_group: 13 false (Insekten x3, Andere Pflanzen, Andere Wirbellose,
+  Vögel, Pilze) and 12 missed (Andere Wirbellose x3, Andere x2, Vögel x2,
+  Säugetiere x2).
+- ecosystem_type: North Sea / Baltic benthos terms on both sides (false 3, missed 3).
+- Papers with the most shared errors: 84QQ9F5S (7), V6SVVBUH (6), XQ7DW4VS (6),
+  NZ7ETG2K (5).

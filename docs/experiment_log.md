@@ -742,3 +742,34 @@ ones were measured before anything was queued. Full write-up: `docs/pipeline_fie
 - **Proposed as new but already measured (not repeated):** `--role-budget` (−1.4 C1), `--doctype-knn`
   (−0.4 C1), `--field-retrieval` (−1.4 C1 on Qwen), `--german-pairing-names`, `--german-glossary`,
   `--per-label-quotes` (−2.0 / −5.4 C1).
+
+### 2026-12-11 late — arbiter follow-up: four variants per C1 field, ceilings, independent check
+
+A third external analysis asked for union / intersection / 2-of-3 / confidence arbiter as separate
+variants with TP / FP / FN per leaderboard field, plus the "both providers agree and are both wrong"
+cases. Scripts: `scripts/c1_arbiter_ceiling.py` (Dev-100) and `scripts/holdout_train_check.py`
+(Train holdout). Write-up: `docs/pipeline_fields_and_errors.md` §5.6.
+
+- **The providers agree.** Identical DeepSeek / Qwen label sets on 81 / 74 / 97 / 90 / 78 of 100 papers
+  (habitat, level, category, term, species_group). 192 of the 251 DeepSeek C1 errors (76 %) are made by
+  Qwen in the same way (98 shared false labels, 94 shared misses). Both models get the same prompt.
+- **No realizable combiner wins on C1.** Every union / intersection / 2-of-3 / confidence-arbiter cell
+  is within ±0.004 C1 of zero, except "stacker alone" on `ecosystem_type.category` (F1 0.826 vs. 0.765,
+  dC1 +0.0124, P 0.97). As pairs ("stacker gates the pairs"): flagship 0.7013 → 0.7182,
+  g10_9 0.7090 → 0.7259 (dC1 +0.0171, interval [−0.006, +0.039]).
+- **Oracles.** Choosing the better provider per paper is worth +0.017 C1 over all five fields; the best
+  of five candidates per paper +0.053; a perfect label filter over DS ∪ Qwen +0.164; over
+  DS ∪ Qwen ∪ stacker +0.192. The headroom is in filtering, not in choosing, and the stacker cannot
+  separate true from false labels.
+- **Independent check kills the category cell.** On the 50 Train holdout papers (same recipes,
+  `--knn-exclude-self`, run 2026-12-05; stacker from its out-of-fold rows): stacker category F1 0.652
+  vs. DeepSeek 0.667 (P 0.71 vs. 0.57, R 0.60 vs. 0.80), pair-level dC1 −0.0027. Train-OOF category F1
+  of the stacker over all 908 papers is 0.751. Verdict: **not adopted** — a Dev selection artifact
+  (best of ~30 cells). On the holdout papers no strategy beats DeepSeek on any C1 field.
+- **Rule:** per-field source choices are decided on Train-side runs only; Dev-100 is the final check.
+  A ~300-paper Train run (300 SAIA + 300 HU calls) is the open item that would give the power.
+- **C1 error targets** (`outputs/c1_error_targets.csv`): audit-clean papers carry 93 shared errors
+  (50 false, 43 missed) and 30 DeepSeek-only ones; audit-flagged papers 99 shared and 29 DeepSeek-only.
+  Biggest single shared target on clean papers: Zusammensetzung der Artengemeinschaft (8 false, 4
+  missed) — covered by tonight's R15 / R13-v3 runs.
+- Tonight's queue is unchanged (R18-DS, R15/R16, R21 lanes); no new prompt work was added.
