@@ -845,3 +845,47 @@ papers (zero API calls). `scripts/verify_error_causes.py` checked every row with
   rule candidates from the 23 reachable rows are noted in §5.9; each is checked against Train gold
   before any run.
 - Nothing in the experimental pipeline was changed in this entry.
+
+### 2026-12-12 early morning — fifth analysis: Train-300 arms, label-feature log, leakage guards
+
+A fifth external analysis asked for arms instead of a plain repetition on Train-300, a decision rule
+fixed before the run, leakage checks, logging of the label features, stratified sampling and a
+budget plan; plus three checks on the armed night (R15 versus the R13 v2 sentence, whether the
+stacker can act as a filter, and where the remaining room is).
+
+- **The time-critical check: R15 only appends.** In `build_v4_user_prompt` R15 is a separate rule;
+  on the lvlsys2 base the R13 v2 sentence "…frequently CO-OCCUR — label BOTH…" stays in the prompt.
+  The 01:30-UTC "R15 only" arm therefore measures a push and a brake together. The `lvlsys3` lane
+  is clean: `night_r21.sh` takes `--level-systematics-v2` out before adding v3 (the prompt builder
+  tests v2 before v3, so passing both would silently keep v2). New arm `lcompv3` = R13 v3 + R15
+  (Dev: `scripts/night_lcompv3.sh`; Train-300: `night_tr300_arms.sh`). Tonight's armed runs stay
+  exactly as they are.
+- **Leakage:** `--knn-exclude-self` was already on. Measured near-duplicate rate on the Train-300
+  sample: 0 of 300 papers with a >=0.95 twin in the title index, 1 of 300 in the first-page index
+  (BH4ATETW, identical series title). New flag `--knn-exclude-near-dup 0.95`, switched on for all
+  Train-300 runs.
+- **Label-feature log:** new flag `--log-label-features` (default off) writes
+  `<run_id>_label_features.jsonl` with every raw label BEFORE the quote filter: quote, quote method
+  (exact / anchor32 / fuzzy), position and relative position in the text, whether the quote is in
+  the prompt window, the model's confidence, raw labels per field, neighbour titles and the
+  reasoning. On a 3-paper mock dry run the checkpoint is identical with and without the flag; the
+  collector was unit-tested (exact, whitespace-normalised, late-document, invented and one-word
+  quotes).
+- **Sample check:** by text length the sample mirrors the population (<20k 8 % → 10 %, 20–100k
+  76 % → 75 %, >=100k 16 % → 15 %). No oversampling needed; the mid-size stratum is already 224 of
+  the 300 papers. Pre-specified subgroups: three length strata, articles against non-articles.
+- **Arms and decision rule pre-registered** (`docs/pipeline_fields_and_errors.md` §5.8): `lvlsys3`,
+  `lcompv3`, `nbst`, `flood`. Adoption only if the target-field bootstrap interval excludes zero,
+  C1 does not drop, and no other leaderboard field loses more than 0.02 F1. HU: all four in one
+  chain (`bio_tr300_arms_hu`). SAIA: one arm per night after the reset (`bio_tr300_arms_ds`, first
+  night `lcompv3`).
+- **Budget:** HU 4 × 300 calls (~24 h). SAIA per night: baseline 300 + one arm 300 = 600, inside the
+  800/day limit with the 300-call daytime reserve. The five Dev counterparts of the R21 flags stay
+  behind these arms.
+- **Corrections to the analysis' framing:** "the errors sit in the prompt" holds for 64 of the 93
+  shared clean-paper errors. 29 involve the encoder-stack post-processing (21 of them where both
+  plain LLM calls were right) and 45 are gold conventions. The oracle numbers are confirmed as
+  oracles: a real filter gets a fraction of +0.164 / +0.192. The two read-out scripts now accept
+  `--gold` and `--ids-file` (`ofat_report.py`, `level_rule_report.py`), so the same report runs on
+  Train-300; the level report prints "n/a" for the audit split, which exists for Dev-100 only.
+- The baseline Train-300 lanes were re-armed with the new logging and the near-duplicate guard.

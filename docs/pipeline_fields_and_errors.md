@@ -510,6 +510,59 @@ is read.
   set looks like Dev. Where Train-300 and Dev disagree, the question is open, and only
   a pair of CodaBench uploads can answer it (section 5.9).
 
+**Arms (added 2026-12-12, before the first Train-300 call).** The baseline repeats the
+two flagship 1-call recipes. The arms change one rule family each on the same 300
+papers (`scripts/night_tr300_arms.sh`):
+
+| arm | what changes | what it tests |
+|---|---|---|
+| `lvlsys3` | R13 v3 alone | the "frequently CO-OCCUR — label BOTH" push sentence replaced |
+| `lcompv3` | R13 v3 + R15 | the clean combined level rule (see below why R15 alone is not clean) |
+| `nbst` | dynamic calibration line: the label counts of the three kNN neighbours | level over-emission |
+| `flood` | R16 floodplain rule | ecosystem_type for Auen studies |
+
+HU runs all four as one chain (no known quota, about 6–8 h per arm). SAIA gets one arm
+per night after the reset (300 calls; with the 300-call daytime reserve that stays
+inside the 800/day limit), ordered by the Dev read-out of the same rule.
+
+**Why `lcompv3` exists.** `--level-composition-rule` (R15) is appended as its own
+rule. On the lvlsys2 base recipe the R13 v2 sentence "…frequently CO-OCCUR — label
+BOTH whenever both species richness/counts and community/abundance shifts are
+examined" stays in the prompt. So the "R15 only" arm of the 01:30-UTC runner measures
+a push and a brake at the same time. `lcompv3` replaces the push sentence first (R13
+v3) and adds R15 on top; `lvlsys3` measures v3 alone. Reading order of the three is
+v3 → v3 + R15 → (R15 on v2). The Dev results are hypotheses; the Train-300 arms decide.
+
+**Decision rule for prompt arms, fixed now.** An arm is adopted per provider only if
+on the 300 papers all three hold: (1) the paired-bootstrap 95 % interval of its target
+field's F1 gain over the baseline excludes zero (lower bound above zero), (2) its C1
+point estimate is not lower than the baseline's, and (3) no other leaderboard field
+loses more than 0.02 F1. A rule that fails stays out, whatever Dev says. Dev-100 then
+only confirms.
+
+**Leakage guards (all Train-300 runs).** `--knn-exclude-self` and
+`--knn-exclude-near-dup 0.95`. Measured on the sample: 0 of 300 papers have a ≥0.95
+near-twin in the title index, 1 of 300 in the first-page index (identical series
+title). The guard therefore changes at most one paper's few-shots; it is switched on
+so that no exemption has to be argued.
+
+**Label-feature log (all Train-300 runs).** `--log-label-features` writes
+`<run_id>_label_features.jsonl`: every raw label before the quote filter, its quote,
+the quote method (exact / 32-character anchor / fuzzy), position and relative position
+in the text, whether the quote also occurs in the prompt window, the model's own
+confidence when it returned one, the raw labels per field, the neighbour titles and
+the model's reasoning (truncated to 4000 characters). It never touches the
+predictions (checked on a mock run: identical checkpoints with and without the flag).
+Stacker scores (train-OOF) and the DS/QW agreement are joined offline, so the
+Train-300 runs double as training data for a label filter at no extra call cost.
+
+**Sampling and subgroups.** The sample is proportional by `bibtex_type`. By text
+length it mirrors the population: below 20k characters 8 % (sample 10 %), 20–100k
+76 % (75 %), 100k and more 16 % (15 %). No oversampling: the mid-size stratum, where
+the level over-emission concentrates, already holds 224 of the 300 papers. The
+read-out reports the level-rule delta separately for the three length strata and for
+articles against non-articles. These are pre-specified subgroups, not new choices.
+
 ### 5.9 Why both systems make the same mistakes: cause and origin of the 93 shared errors
 
 **What was done.** Three read-only agents (no API calls) read the parsed full text of

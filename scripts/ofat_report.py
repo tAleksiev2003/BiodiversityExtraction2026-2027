@@ -49,13 +49,16 @@ def load_run(run_dir: Path) -> tuple[str, dict[str, dict]]:
     return run_dir.name, out
 
 
-def load_gold() -> tuple[dict[str, dict], list[str]]:
+def load_gold(gold_path: Path | None = None, ids_path: Path | None = None) -> tuple[dict[str, dict], list[str]]:
+    """Reads the gold records and the paper list (defaults: the Dev-100 split)."""
+    gold_path = gold_path or (REPO_ROOT / "data/gold/dev.jsonl")
+    ids_path = ids_path or (REPO_ROOT / "data/gold/dev_100_ids.txt")
     gold: dict[str, dict] = {}
-    for line in (REPO_ROOT / "data/gold/dev.jsonl").read_text(encoding="utf-8").splitlines():
+    for line in gold_path.read_text(encoding="utf-8").splitlines():
         if line.strip():
             rec = json.loads(line)
             gold[rec["zotitem_ptr_id"]] = rec
-    ids = [l.strip() for l in (REPO_ROOT / "data/gold/dev_100_ids.txt").read_text().splitlines() if l.strip()]
+    ids = [l.strip() for l in ids_path.read_text().splitlines() if l.strip()]
     return gold, ids
 
 
@@ -83,11 +86,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--baseline", required=True, help="Run directory of the no-flag baseline")
     parser.add_argument("--runs", nargs="+", required=True, help="Run directories to compare against the baseline")
+    parser.add_argument("--gold", default=None, help="Gold JSONL (default: data/gold/dev.jsonl)")
+    parser.add_argument("--ids-file", default=None,
+                        help="Paper list (default: data/gold/dev_100_ids.txt; for Train-300 arms: "
+                             "outputs/trainval_300/trainval_ids.txt with --gold data/gold/train.jsonl)")
     parser.add_argument("--out", default=None, help="Optional markdown output file")
     parser.add_argument("--bootstrap", type=int, default=2000)
     args = parser.parse_args()
 
-    gold, ids = load_gold()
+    gold, ids = load_gold(Path(args.gold) if args.gold else None, Path(args.ids_file) if args.ids_file else None)
     id_set = set(ids)
     base_name, base = load_run(Path(args.baseline))
     base_m = evaluate_predictions(gold, base, filter_ids=id_set)
@@ -100,7 +107,7 @@ def main() -> None:
 
     lines = [f"# OFAT report - baseline `{base_name}`\n",
              f"Baseline: C1 {base_m['c1_macro_f1']:.4f} / C1+C2b {base_m['c2b_macro_f1']:.4f} / "
-             f"Micro {base_m['micro_f1']:.4f} on {len(ids)} Dev papers. Paired bootstrap: {args.bootstrap} draws.\n",
+             f"Micro {base_m['micro_f1']:.4f} on {len(ids)} evaluation papers. Paired bootstrap: {args.bootstrap} draws.\n",
              "| run | C1 | dC1 [95% CI] | P(dC1>0) | C1+C2b (d) | Micro (d) |",
              "|---|---:|---|---:|---:|---:|"]
     detail: list[str] = []

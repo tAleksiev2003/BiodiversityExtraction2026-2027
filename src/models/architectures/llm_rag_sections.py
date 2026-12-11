@@ -105,12 +105,19 @@ class TrainKNNRetriever:
         bilingual_knn: bool = False,
         doctype_knn: bool = False,
         real_train_text: bool = False,
+        near_dup_threshold: float = 0.0,
     ):
         self.train_ids = sorted(train_records.keys())
         self.train_records = train_records
         self.detox_rag = detox_rag
         self.doctype_knn = doctype_knn
         self.real_train_text = real_train_text
+        # Near-duplicate guard for train-split scoring (0.0 = off): neighbours whose
+        # cosine similarity to the query reaches this value are skipped. A by-title or
+        # by-first-page twin (same study, preprint, series volume) would hand its gold
+        # labels to the model. Measured rate on the Train-300 sample: 0 of 300 papers
+        # in title space, 1 of 300 in first-page space.
+        self.near_dup_threshold = float(near_dup_threshold)
         self.is_article = np.array(
             [str(train_records[zid].get("bibtex_type") or "").strip().lower() == "article" for zid in self.train_ids],
             dtype=bool,
@@ -140,6 +147,10 @@ class TrainKNNRetriever:
         if exclude_id and exclude_id in self.train_ids:
             # Required when scoring train-split papers: never retrieve the paper itself.
             sims[self.train_ids.index(exclude_id)] = -1e9
+        if exclude_id and self.near_dup_threshold > 0:
+            # Near-duplicate guard: drop every neighbour that is a near-twin of the query
+            # paper, not only the paper itself.
+            sims[sims >= self.near_dup_threshold] = -1e9
         if self.doctype_knn and query_bibtex_type is not None and k >= 2:
             # Stratum-aware retrieval: reserve k-1 slots for the same article/non-article
             # document regime and 1 slot for the best remaining topical match globally.
@@ -1271,6 +1282,84 @@ def parse_and_verify_flat_labels(
     return out
 
 
+def collect_label_features(
+    zot_id: str,
+    part_idx: int,
+    parsed: dict[str, Any],
+    part_text: str,
+    user_prompt: str,
+    few_shots: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """One audit record per paper part: every label the model claimed, with its quote and position.
+
+    Written by `--log-label-features` to `<run_id>_label_features.jsonl` and never used
+    for a prediction. The labels are taken BEFORE the verbatim-quote filter, so the
+    record shows what the model claimed and what the filter did with it (`quote_ok`).
+
+    Field per label: the raw enum values, `quote`, `quote_words`, `quote_method`
+    (`exact` / `anchor32` / `fuzzy` / `none`, mirroring the pipeline's verifier),
+    `quote_pos` and `quote_rel_pos` (character offset and relative position in the
+    whitespace-normalised text, -1 if absent), `quote_in_prompt` (the quote also occurs
+    in the prompt text the model actually saw; False means the model wrote a quote it
+    could not have read there), `quote_ok` (what the pipeline's quote filter decided)
+    and the model's own `confidence` when it returned one. Per paper part:
+    text and prompt length, the model's reasoning (truncated), the few-shot neighbour
+    titles and the number of raw labels per field. Stacker scores and the provider
+    agreement are joined offline later, so the run itself costs nothing extra.
+    """
+    norm_text = " ".join(part_text.lower().split())
+    labels_out: list[dict[str, Any]] = []
+    raw_labels = parsed.get("labels") if isinstance(parsed, dict) else None
+    for item in raw_labels if isinstance(raw_labels, list) else []:
+        if not isinstance(item, dict):
+            continue
+        q = str(item.get("quote") or "").strip()
+        wc = len(q.split())
+        qn = " ".join(q.lower().split())
+        if q and q in part_text:
+            method = "exact"
+        elif qn and qn in norm_text:
+            method = "exact_norm"
+        elif len(qn) >= 32 and qn[:32] in norm_text:
+            method = "anchor32"
+        elif verify_verbatim_quote(q, part_text):
+            method = "fuzzy"
+        else:
+            method = "none"
+        pos = norm_text.find(qn) if qn else -1
+        labels_out.append({
+            "field": item.get("field"),
+            "value": item.get("value"),
+            "category": item.get("category"),
+            "term": item.get("term"),
+            "species_group": item.get("species_group"),
+            "scientific_name": item.get("scientific_name"),
+            "german_name": item.get("german_name"),
+            "collective_term": item.get("collective_term"),
+            "confidence": item.get("confidence"),
+            "quote": q,
+            "quote_words": wc,
+            "quote_method": method,
+            "quote_pos": pos,
+            "quote_rel_pos": round(pos / len(norm_text), 4) if pos >= 0 and norm_text else -1.0,
+            "quote_in_prompt": bool(q) and q in user_prompt,
+            "quote_ok": bool(3 <= wc <= 60 and method != "none"),
+        })
+    counts: dict[str, int] = {}
+    for lab in labels_out:
+        counts[str(lab.get("field"))] = counts.get(str(lab.get("field")), 0) + 1
+    return {
+        "zotitem_ptr_id": zot_id,
+        "part": part_idx,
+        "text_chars": len(part_text),
+        "prompt_chars": len(user_prompt),
+        "reasoning": (str(parsed.get("reasoning") or "")[:4000] if isinstance(parsed, dict) else ""),
+        "neighbor_titles": [str(fs.get("title") or "")[:120] for fs in few_shots],
+        "raw_labels_per_field": counts,
+        "labels": labels_out,
+    }
+
+
 def run_level_prompt_call(
     client: Any,
     rec: dict[str, Any],
@@ -2088,6 +2177,13 @@ def main() -> None:
     parser.add_argument("--v4-prompt", action="store_true", help="Use Minh Anh's cohesive prompt v4 + compact k=3 examples + 3-60w quote check")
     parser.add_argument("--bilingual-knn", action="store_true", help="Use bilingual char_wb 3-5 TF-IDF retrieval without stripping taxa")
     parser.add_argument("--knn-real-text", action="store_true", help="Retrieve few-shot neighbours over the cached first-pages text (<id>_p2.txt) instead of Train titles only (retrieval OFAT)")
+    parser.add_argument("--knn-exclude-near-dup", type=float, default=0.0,
+                        help="Skip few-shot neighbours whose cosine similarity to the query is at least this "
+                             "value (near-duplicate guard for train-split scoring; 0 = off, 0.95 recommended)")
+    parser.add_argument("--log-label-features", action="store_true",
+                        help="Write <run_id>_label_features.jsonl: every raw label with its quote, the quote "
+                             "position in the text and whether it also occurs in the prompt window "
+                             "(training data for a learned label filter; no effect on the predictions)")
     parser.add_argument("--raw-fulltext", action="store_true", help="Unfiltered full AutoParser text in 1 call + strict exact-enum normalization")
     parser.add_argument("--index-enums", action="store_true", help="Number enum lists in v4 prompt and decode returned integer indices")
     parser.add_argument("--doctype-knn", action="store_true", help="Stratum-aware kNN retrieval (prefer same article/non-article document regime)")
@@ -2167,6 +2263,7 @@ def main() -> None:
         bilingual_knn=args.bilingual_knn,
         doctype_knn=args.doctype_knn,
         real_train_text=args.knn_real_text,
+        near_dup_threshold=args.knn_exclude_near_dup,
     )
     # Make the retrieval corpus visible in every log: without --knn-real-text the Train
     # cache naming (<id>_p2.txt) is missed and every neighbour is retrieved by TITLE.
@@ -2264,6 +2361,7 @@ def main() -> None:
         "_rat" if args.rules_after_text else "",
         "_nbst" if args.neighbor_stats else "",
         "_knnrt" if args.knn_real_text else "",
+        (f"_nd{int(round(args.knn_exclude_near_dup * 100))}" if args.knn_exclude_near_dup > 0 else ""),
         "_idx" if args.index_enums else "",
         "_dtknn" if args.doctype_knn else "",
         "_tgrp" if args.taxa_group_rules else "",
@@ -2291,6 +2389,9 @@ def main() -> None:
     ckpt_dir = REPO_ROOT / "outputs" / CATEGORY / run_model_id
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     ckpt_file = ckpt_dir / f"{run_model_id}_checkpoint.jsonl"
+    # Sidecar for --log-label-features: one JSON line per paper part, appended as the
+    # run goes (resume-safe; the predictions are written separately and never read it).
+    feat_file = (ckpt_dir / f"{run_model_id}_label_features.jsonl") if args.log_label_features else None
 
     predictions: dict[str, dict[str, Any]] = {}
     # Audit sink for --log-quote-drops: paper id -> labels removed by the quote check.
@@ -2399,7 +2500,7 @@ def main() -> None:
         paper_drops: list[dict[str, Any]] = []
         sec_parts = _split_sections_by_chars(sections, max_chars=args.part_chars) if (args.full_text and not args.raw_fulltext) else [sections]
         part_norms: list[dict[str, Any]] = []
-        for part_secs in sec_parts:
+        for part_i, part_secs in enumerate(sec_parts, 1):
             part_text = " ".join(s["text"] for s in part_secs)
             if args.v4_prompt:
                 user_prompt = build_v4_user_prompt(
@@ -2450,6 +2551,16 @@ def main() -> None:
                 )
             raw_out = client.chat(system_prompt, user_prompt)
             parsed = extract_json_block(raw_out) or {}
+            if feat_file is not None:
+                # Label-feature audit (--log-label-features): what the model claimed, with
+                # quotes and positions, BEFORE any enum decoding or quote filtering. Logging
+                # errors are swallowed: the predictions must never depend on this sidecar.
+                try:
+                    feat = collect_label_features(zot_id, part_i, parsed, part_text, user_prompt, few_shots)
+                    with feat_file.open("a", encoding="utf-8") as f_feat:
+                        f_feat.write(json.dumps(feat, ensure_ascii=False) + "\n")
+                except Exception as exc:  # noqa: BLE001 - logging must never break a run
+                    print(f"    label-features log failed for {zot_id}: {exc}", flush=True)
             if args.index_enums:
                 parsed = decode_indexed_labels(parsed, field_spec)
             if args.per_label_quotes or args.v4_prompt:
@@ -2600,6 +2711,7 @@ def main() -> None:
                 "sampling_seed": args.sampling_seed,
                 "split": args.split,
                 "knn_exclude_self": args.knn_exclude_self,
+                "knn_exclude_near_dup": args.knn_exclude_near_dup,
                 "german_plural_norm": args.german_plural_norm,
                 "german_pairing_names": args.german_pairing_names,
                 "eco_type_land_rule": args.eco_type_land_rule,
@@ -2633,6 +2745,7 @@ def main() -> None:
                 "neighbor_stats": args.neighbor_stats,
                 "knn_real_text": args.knn_real_text,
                 "log_quote_drops": args.log_quote_drops,
+                "log_label_features": args.log_label_features,
             },
         )
 

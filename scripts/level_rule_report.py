@@ -106,12 +106,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--baseline", required=True, help="Run directory of the no-rule baseline")
     parser.add_argument("--runs", nargs="+", required=True, help="Run directories of the level-rule variants")
+    parser.add_argument("--gold", default=None, help="Gold JSONL (default: data/gold/dev.jsonl)")
+    parser.add_argument("--ids-file", default=None,
+                        help="Paper list (default: data/gold/dev_100_ids.txt; for Train-300 arms: "
+                             "outputs/trainval_300/trainval_ids.txt with --gold data/gold/train.jsonl)")
     parser.add_argument("--out", default=None, help="Optional markdown output file")
     args = parser.parse_args()
 
-    gold = load_jsonl_map(REPO_ROOT / "data/gold/dev.jsonl")
-    ids = [l.strip() for l in (REPO_ROOT / "data/gold/dev_100_ids.txt").read_text().splitlines() if l.strip()]
-    flagged = flagged_ids()
+    gold = load_jsonl_map(Path(args.gold) if args.gold else REPO_ROOT / "data/gold/dev.jsonl")
+    ids_path = Path(args.ids_file) if args.ids_file else REPO_ROOT / "data/gold/dev_100_ids.txt"
+    ids = [l.strip() for l in ids_path.read_text().splitlines() if l.strip()]
+    # The audit clean / flagged split exists for Dev-100 only (the audit table covers Dev).
+    is_dev = ids_path.name == "dev_100_ids.txt"
+    flagged = flagged_ids() if is_dev else set()
     clean = [i for i, z in enumerate(ids) if z not in flagged]
     flag = [i for i, z in enumerate(ids) if z in flagged]
     base_name, base = load_run(Path(args.baseline))
@@ -126,13 +133,17 @@ def main() -> None:
         lo, hi = np.percentile(d, [2.5, 97.5])
         return float(d.mean()), float(lo), float(hi), float((d > 0).mean())
 
+    split_note = (f"Audit-clean papers: {len(clean)} | audit-flagged papers: {len(flag)}"
+                  if is_dev else "No audit clean / flagged split for this paper list (that split exists for Dev-100 only)")
     lines: list[str] = [f"# Level-rule report - baseline `{base_name}`\n",
-                        f"Audit-clean papers: {len(clean)} | audit-flagged papers: {len(flag)} | paired bootstrap {N_BOOT} draws.\n",
+                        f"{split_note} | paired bootstrap {N_BOOT} draws.\n",
                         "| run | C1 | dC1 all [95% CI] | P(>0) | C1 clean | dC1 clean [95% CI] | C1 flagged | dC1 flagged [95% CI] | C1+C2b |",
                         "|---|---:|---|---:|---:|---|---:|---|---:|"]
     b_all = macro_from_sums(base_c.sum(axis=0)[None])[0]
-    b_clean = macro_from_sums(base_c[clean].sum(axis=0)[None])[0]
-    b_flag = macro_from_sums(base_c[flag].sum(axis=0)[None])[0]
+    # The clean / flagged split exists for Dev-100 only; for any other paper list the
+    # two extra columns are reported as "n/a" instead of being computed on no papers.
+    b_clean = macro_from_sums(base_c[clean].sum(axis=0)[None])[0] if is_dev else 0.0
+    b_flag = macro_from_sums(base_c[flag].sum(axis=0)[None])[0] if is_dev else 0.0
 
     def c2b(pred: dict) -> float:
         all_f = C1_FIELDS + ["taxa.scientific_name", "taxa.german_name",
@@ -149,7 +160,8 @@ def main() -> None:
             f1s.append(prf(tp, fp, fn)[2])
         return float(np.mean(f1s))
 
-    lines.append(f"| baseline | {b_all:.4f} | ref | ref | {b_clean:.4f} | ref | {b_flag:.4f} | ref | {c2b(base):.4f} |")
+    lines.append(f"| baseline | {b_all:.4f} | ref | ref | {b_clean:.4f} | ref | {b_flag:.4f} | ref | {c2b(base):.4f} |"
+                 if is_dev else f"| baseline | {b_all:.4f} | ref | ref | n/a | n/a | n/a | n/a | {c2b(base):.4f} |")
     details: list[str] = []
     for run in args.runs:
         name, pred = load_run(Path(run))
@@ -158,12 +170,16 @@ def main() -> None:
             continue
         pc = paper_counts(gold, pred, ids)
         a, a_lo, a_hi, a_p = boot(pc, list(range(len(ids))))
-        c_, c_lo, c_hi, _ = boot(pc, clean)
-        f_, f_lo, f_hi, _ = boot(pc, flag)
+        if is_dev:
+            c_, c_lo, c_hi, _ = boot(pc, clean)
+            f_, f_lo, f_hi, _ = boot(pc, flag)
+            tail = (f"{macro_from_sums(pc[clean].sum(axis=0)[None])[0]:.4f} | {c_:+.4f} [{c_lo:+.4f}, {c_hi:+.4f}] | "
+                    f"{macro_from_sums(pc[flag].sum(axis=0)[None])[0]:.4f} | {f_:+.4f} [{f_lo:+.4f}, {f_hi:+.4f}]")
+        else:
+            tail = "n/a | n/a | n/a | n/a"
         lines.append(
             f"| `{name}` | {macro_from_sums(pc.sum(axis=0)[None])[0]:.4f} | {a:+.4f} [{a_lo:+.4f}, {a_hi:+.4f}] | {a_p:.2f} | "
-            f"{macro_from_sums(pc[clean].sum(axis=0)[None])[0]:.4f} | {c_:+.4f} [{c_lo:+.4f}, {c_hi:+.4f}] | "
-            f"{macro_from_sums(pc[flag].sum(axis=0)[None])[0]:.4f} | {f_:+.4f} [{f_lo:+.4f}, {f_hi:+.4f}] | {c2b(pred):.4f} |"
+            f"{tail} | {c2b(pred):.4f} |"
         )
 
         details.append(f"\n## `{name}`\n")
