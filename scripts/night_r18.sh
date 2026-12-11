@@ -33,13 +33,19 @@ SUMMARY="$LOG_DIR/r18_night_summary.md"
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$QLOG"; }
 
 # --- 1. wait until the next 01:45 UTC window ---------------------------------
+GRACE_HOURS=4   # a window missed by minutes keeps the current night open (no 24h slip)
 while true; do
   now_s=$(date -u +%s)
   target_s=$(date -u -d "today 01:45" +%s 2>/dev/null)
   if [ -z "${target_s:-}" ]; then
     target_s=$(date -u -j -f "%Y-%m-%d %H:%M" "$(date -u +%Y-%m-%d) 01:45" +%s)
   fi
-  if [ "$target_s" -le $((now_s + 60)) ]; then
+  if [ "$target_s" -le "$now_s" ]; then
+    minutes_late=$(( (now_s - target_s) / 60 ))
+    if [ $(( now_s - target_s )) -le $(( GRACE_HOURS * 3600 )) ]; then
+      log "window passed ${minutes_late} min ago, treating the current night as open"
+      break
+    fi
     target_s=$(date -u -d "tomorrow 01:45" +%s)
   fi
   remaining=$(( target_s - now_s ))
@@ -48,7 +54,11 @@ while true; do
     break
   fi
   log "waiting for 01:45 UTC ($(( remaining / 60 )) min left)"
-  sleep 900
+  # Never overshoot the window: sleep at most 15 min and at most (remaining - 60s).
+  nap=$(( remaining - 60 ))
+  [ "$nap" -gt 900 ] && nap=900
+  [ "$nap" -lt 30 ] && nap=30
+  sleep "$nap"
 done
 
 # --- 2. wait for an idle host (R19 first, then R18) --------------------------
