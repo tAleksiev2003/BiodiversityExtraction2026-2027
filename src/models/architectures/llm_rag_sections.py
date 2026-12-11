@@ -77,11 +77,20 @@ CATEGORY = "architectures"
 SEED = 42
 
 
-def _load_corpus_text(zot_id: str, rec: dict[str, Any], text_dir: Path) -> str:
-    """Loads pre-parsed text if available, otherwise falls back to title + abstract."""
-    txt_file = text_dir / f"{zot_id}.txt"
-    if txt_file.exists():
-        return txt_file.read_text(encoding="utf-8", errors="ignore")[:12000]
+def _load_corpus_text(zot_id: str, rec: dict[str, Any], text_dir: Path, first_pages: bool = False) -> str:
+    """Loads pre-parsed text if available, otherwise falls back to title + abstract.
+
+    `first_pages` (OFAT --knn-real-text): also looks for the cached first-pages file
+    `<id>_p2.txt`. Without it the helper only finds `<id>.txt`, which the Train cache
+    does not store - so every Train paper fell back to its TITLE (~110 chars; the gold
+    records carry no abstract). That is the behaviour every existing baseline was run
+    with; the flag makes real-text retrieval testable without moving those baselines.
+    """
+    names = (f"{zot_id}_p2.txt", f"{zot_id}.txt") if first_pages else (f"{zot_id}.txt",)
+    for name in names:
+        txt_file = text_dir / name
+        if txt_file.exists():
+            return txt_file.read_text(encoding="utf-8", errors="ignore")[:12000]
     return f"{rec.get('bibtex_title') or ''} {rec.get('bibtex_abstractNote') or ''}".strip()
 
 
@@ -95,16 +104,21 @@ class TrainKNNRetriever:
         detox_rag: bool = False,
         bilingual_knn: bool = False,
         doctype_knn: bool = False,
+        real_train_text: bool = False,
     ):
         self.train_ids = sorted(train_records.keys())
         self.train_records = train_records
         self.detox_rag = detox_rag
         self.doctype_knn = doctype_knn
+        self.real_train_text = real_train_text
         self.is_article = np.array(
             [str(train_records[zid].get("bibtex_type") or "").strip().lower() == "article" for zid in self.train_ids],
             dtype=bool,
         )
-        docs = [_load_corpus_text(zid, train_records[zid], train_text_dir) for zid in self.train_ids]
+        docs = [
+            _load_corpus_text(zid, train_records[zid], train_text_dir, first_pages=real_train_text)
+            for zid in self.train_ids
+        ]
         if detox_rag or bilingual_knn:
             # Bilingual char n-grams match both German/English text and Latin taxon stems
             self.vectorizer = TfidfVectorizer(
@@ -1204,8 +1218,14 @@ def parse_and_verify_flat_labels(
     raw_pred: dict[str, Any],
     source_text: str,
     verify_quotes: bool = True,
+    drop_log: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Converts Minh Anh's flat `labels` output to schema dict, dropping invalid 3-60 word quotes."""
+    """Converts Minh Anh's flat `labels` output to schema dict, dropping invalid 3-60 word quotes.
+
+    `drop_log` (audit only, --log-quote-drops): collects every label the quote check
+    removed, with the reason (too short / too long / not verbatim), so the check can be
+    measured against gold instead of guessed at. It never changes which labels survive.
+    """
     if not isinstance(raw_pred.get("labels"), list):
         return raw_pred
     out: dict[str, Any] = {
@@ -1222,6 +1242,17 @@ def parse_and_verify_flat_labels(
             q = str(item.get("quote") or "").strip()
             wc = len(q.split())
             if wc < 3 or wc > 60 or not verify_verbatim_quote(q, source_text):
+                if drop_log is not None:
+                    drop_log.append({
+                        "field": item.get("field"),
+                        "value": item.get("value"),
+                        "category": item.get("category"),
+                        "term": item.get("term"),
+                        "scientific_name": item.get("scientific_name"),
+                        "german_name": item.get("german_name"),
+                        "quote_words": wc,
+                        "reason": "short" if wc < 3 else ("long" if wc > 60 else "not_verbatim"),
+                    })
                 continue
         fld = item.get("field")
         if fld in ("habitat", "biodiversity_level"):
@@ -1466,6 +1497,12 @@ def build_v4_user_prompt(
     eco_term_candidates: list[tuple[str, str, float]] | None = None,
     level_composition_rule: bool = False,
     floodplain_rule: bool = False,
+    level_systematics_v3: bool = False,
+    taxa_rank_convention: bool = False,
+    shared_taxa_quote: bool = False,
+    field_specific_selfcheck: bool = False,
+    rules_after_text: bool = False,
+    neighbor_stats: bool = False,
 ) -> str:
     """Builds Minh Anh's cohesive prompt v4 over our AutoParser sections.
 
@@ -1482,6 +1519,31 @@ def build_v4_user_prompt(
     over-emitting field: a textually similar Train paper whose gold is EMPTY in that
     field, shown with a 800-char text excerpt and its empty record. This teaches the
     database convention "empty is a valid answer" without a threshold change.
+
+    `level_systematics_v3` (R13 v3, OFAT) keeps the v2 level systematics but replaces
+    the "frequently CO-OCCUR - label BOTH" push with an independent-evidence rule for
+    Zusammensetzung der Artengemeinschaft, the single biggest level FP motor on
+    Dev-100 (24 FP vs 17 TP).
+
+    `taxa_rank_convention` (R7b, OFAT): gold records taxa AT THE RANK THE DOCUMENT
+    USES - species binomials, genera and higher taxa (Copepoda, Aves) are all valid
+    scientific_name values. 52 missed Dev names sit inside the prompt text, most of
+    them higher taxa of community studies that R7 never declares valid.
+
+    `shared_taxa_quote` (R2b, OFAT): several taxa entries may share ONE quote when it
+    is a species list or table row naming them together. R2 asks one 3-60 word quote
+    per label, which makes long species lists expensive and is a suspected cause of
+    the -38 % name under-emission.
+
+    `field_specific_selfcheck` (S5, OFAT): the self-check drops ungrounded level /
+    ecosystem / service labels but RE-SCANS the text for omitted taxa - the default
+    "drop failures" wording pushes every field toward fewer labels.
+
+    `rules_after_text`: repeats R1-R4 + R8 as a short checklist after the document
+    text, i.e. next to the place where the model writes its answer.
+
+    `neighbor_stats`: one line with the label counts of the retrieved training
+    neighbours (dynamic per-paper volume calibration; the static R18 rates were neutral).
     """
     if full_text:
         doc_text = "\n\n".join(f"### SECTION: {s['section_name']}\n{s['text']}" for s in sections)
@@ -1539,6 +1601,20 @@ def build_v4_user_prompt(
             " Every entry with a scientific_name MUST also carry german_name: give the common German name,"
             " translating it if the document is not German (e.g. 'Gadus morhua' -> 'Atlantischer Kabeljau');"
             " German-only collective entries are also valid (e.g. 'Wildbestäuber')."
+        )
+    # R7b (OFAT --taxa-rank-convention): the missing Dev names are mostly NOT missing
+    # from the text - 52 of them sit inside the prompt - but higher taxa (Copepoda,
+    # Cladocera, Annelida) and genera that R7 never declares valid, because R7 frames a
+    # scientific name as a binomial or 'Genus spp.'. Gold records taxa at the rank the
+    # document uses. R19 (ban group words) was rejected on both providers; R7b is the
+    # opposite, evidence-based formulation.
+    if taxa_rank_convention:
+        r7 += (
+            " R7b Taxa rank: the database records each taxon AT THE RANK THE DOCUMENT USES. "
+            "Species binomials, genus names ('Quercus spp.' or 'Quercus' as written) and higher "
+            "taxa ('Copepoda', 'Angiospermae', 'Aves') are all valid scientific_name values. "
+            "Community, plankton, benthos and vegetation studies legitimately list many higher "
+            "taxa: list every taxon the study examines at the rank the text names it.\n"
         )
     r7 += "\n\n"
 
@@ -1699,6 +1775,25 @@ def build_v4_user_prompt(
             "the state, decline, heterogeneity, mosaic, or conservation of habitats/biotopes (e.g. wetlands, "
             "floodplains, field margins, landscapes), even without a numeric diversity index.\n"
         )
+    elif level_systematics_v3:
+        btype = str(rec.get("bibtex_type") or "unknown").strip()
+        target_meta = f"Title: {title} (bibtex_type: {btype})"
+        # v3 = v2 with ONE sentence replaced: the "frequently CO-OCCUR - label BOTH"
+        # push becomes an independent-evidence rule for Zusammensetzung, the single
+        # biggest biodiversity_level FP motor on Dev-100 (24 FP vs 17 TP).
+        r13 = (
+            "R13 Biodiversity_level systematics: label biodiversity_level ONLY when THIS document "
+            "examines or analyzes concrete biodiversity patterns or metrics (species richness/lists, "
+            "abundance, biomass, diversity indices, community shifts, habitat state, genetic/structural "
+            "variation) — leave [] for chronicles, field guides, brochures, species profiles, or general "
+            "books/overviews without biodiversity analysis (book/misc/incollection rarely carry levels). "
+            "Artenvielfalt = species richness, Artenzahl, diversity indices, species lists/gains/losses. "
+            "Zusammensetzung der Artengemeinschaft = ONLY if the study compares abundance, biomass or "
+            "community composition across sites, treatments or time. The two are independent: label each "
+            "only on its own evidence. Include Habitatdiversität when the study examines the state, "
+            "decline, heterogeneity, mosaic, or conservation of habitats/biotopes (e.g. wetlands, "
+            "floodplains, field margins, landscapes), even without a numeric diversity index.\n"
+        )
 
     r14 = ""
     if eco_type_systematics:
@@ -1807,6 +1902,58 @@ def build_v4_user_prompt(
             "S2b From that list, select the studied taxa for the record (rule R7 applies).\n"
         )
 
+    # S5 self-check (OFAT --field-specific-selfcheck): "drop failures" pushes EVERY
+    # field toward fewer labels - right for the over-emitting level/eco/service fields,
+    # wrong for the under-emitting taxa names (-38 % volume on Dev-100).
+    s5_line = "S5 Self-check: verify allowed list, exact quote, main subject (R3); drop failures."
+    if field_specific_selfcheck:
+        s5_line = (
+            "S5 Self-check, per field: for biodiversity_level, ecosystem_type and ecosystem_service "
+            "drop every label without a clear verbatim quote or without main-subject evidence (R3); "
+            "for taxa, re-scan the text for named organisms and check that no studied taxon was omitted."
+        )
+
+    # R2b (OFAT --shared-taxa-quote): one 3-60 word quote per label makes a 16-species
+    # list cost 16 quotes; a shared species-list / table-row quote is still verbatim evidence.
+    r2b = ""
+    if shared_taxa_quote:
+        r2b = (
+            "R2b Several taxa entries may share ONE quote when that quote is a species list, "
+            "table row or sentence naming them together.\n"
+        )
+
+    # Checklist after the text (OFAT --rules-after-text): ~16k characters separate the
+    # hard rules from the answer; this repeats them next to the output position. It adds
+    # no new instruction, it only restates R1-R4 and R8.
+    final_check = ""
+    if rules_after_text:
+        final_check = (
+            "\n\n## Final check before you answer\n"
+            "- Copy every value character by character from the allowed lists (R1).\n"
+            "- Every label needs a verbatim quote of 3 to 60 words from the text above (R2).\n"
+            "- Label only what THIS document is mainly about; ignore background and cited work (R3).\n"
+            "- Empty lists are valid (except habitat, which is almost always present) (R4).\n"
+            "- Answer with ONE JSON object only (R8)."
+        )
+
+    # Dynamic neighbour statistics (OFAT --neighbor-stats): the retrieved training
+    # neighbours already sit in the prompt; their label COUNTS are the per-paper volume
+    # anchor that the static R18 rates could not provide.
+    neighbor_line = ""
+    if neighbor_stats and few_shot_examples:
+        def _count(ex: dict[str, Any], key: str) -> int:
+            return len((ex.get("gold_json") or {}).get(key) or [])
+
+        n_ex = len(few_shot_examples)
+        neighbor_line = (
+            f"The {n_ex} similar documents have "
+            + " / ".join(str(_count(ex, "taxa")) for ex in few_shot_examples) + " taxa entries, "
+            + " / ".join(str(_count(ex, "biodiversity_level")) for ex in few_shot_examples) + " biodiversity_level values, "
+            + " / ".join(str(_count(ex, "habitat")) for ex in few_shot_examples) + " habitat values and "
+            + " / ".join(str(_count(ex, "ecosystem_service")) for ex in few_shot_examples)
+            + " ecosystem_service pairs.\n\n"
+        )
+
     hab_appendix = build_habitat_evidence_appendix(sections) if habitat_appendix else ""
 
     return (
@@ -1824,6 +1971,7 @@ def build_v4_user_prompt(
         "## Hard rules\n"
         "R1 Allowed values only: copy values character by character.\n"
         "R2 No label without evidence: every label needs a verbatim \"quote\" (3 to 60 words from the text below, no \"...\").\n"
+        f"{r2b}"
         "R3 Main subject only: label what THIS document is mainly about (studies, reviews, reports, policy papers, books). Ignore single examples, background, or citations of other work.\n"
         f"{r4}"
         "R5 No world knowledge about locations/methods not in text (except R7 taxa names, and habitat may be derived from described environment).\n"
@@ -1846,16 +1994,18 @@ def build_v4_user_prompt(
         f"{s2_line}"
         "S3 Measurements -> biodiversity_level\n"
         "S4 Services -> ecosystem_service\n"
-        "S5 Self-check: verify allowed list, exact quote, main subject (R3); drop failures.\n\n"
+        f"{s5_line}\n\n"
         + doc_type_note +
         "## Output structure\n"
         + output_struct +
         "## How the database labelled similar documents (training examples)\n"
+        f"{neighbor_line}"
         f"{examples_str}\n\n"
         + (LEVEL_FOLD_BLOCK + "\n\n" if level_fold else "")
         + field_examples
         + negative_examples
         + f"## Text\n<<<\n{doc_text}\n>>>"
+        + final_check
     )
 
 
@@ -1922,6 +2072,13 @@ def main() -> None:
     parser.add_argument("--volume-calibration", action="store_true", help="R18: per-field volume calibration referenced to measured gold label volumes (level/eco sparser, taxa names more specific)")
     parser.add_argument("--taxa-verbatim-first", action="store_true", help="R19: S2a verbatim inventory of every species/genus named, then S2b selects the studied taxa (concrete names, no group abstractions)")
     parser.add_argument("--negative-few-shots", action="store_true", help="R20: inject one negative kNN example per over-emitting field (similar Train paper with EMPTY biodiversity_level / ecosystem_service)")
+    parser.add_argument("--level-systematics-v3", action="store_true", help="R13 v3: v2 level systematics with the CO-OCCUR push replaced by an independent-evidence rule for Zusammensetzung (level precision OFAT)")
+    parser.add_argument("--taxa-rank-convention", action="store_true", help="R7b: record taxa at the rank the document uses (genera and higher taxa are valid scientific_name values)")
+    parser.add_argument("--shared-taxa-quote", action="store_true", help="R2b: several taxa entries may share one species-list / table-row quote")
+    parser.add_argument("--field-specific-selfcheck", action="store_true", help="S5 per field: drop ungrounded level/eco/service labels, but re-scan for omitted taxa")
+    parser.add_argument("--rules-after-text", action="store_true", help="Repeat R1-R4 + R8 as a short checklist after the document text")
+    parser.add_argument("--neighbor-stats", action="store_true", help="One line with the label counts of the retrieved training neighbours (dynamic volume calibration)")
+    parser.add_argument("--log-quote-drops", action="store_true", help="Write every label dropped by the verbatim-quote check to <run_id>_quote_drops.jsonl (audit only)")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1930,6 +2087,7 @@ def main() -> None:
     parser.add_argument("--knn-exclude-self", action="store_true", help="Exclude the paper itself from kNN few-shot retrieval (mandatory for train-split scoring)")
     parser.add_argument("--v4-prompt", action="store_true", help="Use Minh Anh's cohesive prompt v4 + compact k=3 examples + 3-60w quote check")
     parser.add_argument("--bilingual-knn", action="store_true", help="Use bilingual char_wb 3-5 TF-IDF retrieval without stripping taxa")
+    parser.add_argument("--knn-real-text", action="store_true", help="Retrieve few-shot neighbours over the cached first-pages text (<id>_p2.txt) instead of Train titles only (retrieval OFAT)")
     parser.add_argument("--raw-fulltext", action="store_true", help="Unfiltered full AutoParser text in 1 call + strict exact-enum normalization")
     parser.add_argument("--index-enums", action="store_true", help="Number enum lists in v4 prompt and decode returned integer indices")
     parser.add_argument("--doctype-knn", action="store_true", help="Stratum-aware kNN retrieval (prefer same article/non-article document regime)")
@@ -2008,6 +2166,17 @@ def main() -> None:
         detox_rag=args.detox_rag,
         bilingual_knn=args.bilingual_knn,
         doctype_knn=args.doctype_knn,
+        real_train_text=args.knn_real_text,
+    )
+    # Make the retrieval corpus visible in every log: without --knn-real-text the Train
+    # cache naming (<id>_p2.txt) is missed and every neighbour is retrieved by TITLE.
+    _n_real = sum(1 for zid in retriever.train_ids if (train_text_dir / f"{zid}.txt").exists())
+    _n_p2 = sum(1 for zid in retriever.train_ids if (train_text_dir / f"{zid}_p2.txt").exists())
+    print(
+        f"kNN corpus: {len(retriever.train_ids)} Train papers | real-text retrieval="
+        f"{args.knn_real_text} | <id>.txt={_n_real} | <id>_p2.txt={_n_p2} "
+        f"(title-only neighbours when real-text retrieval is off)",
+        flush=True,
     )
     majority_learned = fit_majority_model(train_records)
 
@@ -2088,6 +2257,13 @@ def main() -> None:
         "_volcal" if args.volume_calibration else "",
         "_taxv" if args.taxa_verbatim_first else "",
         "_negfs" if args.negative_few_shots else "",
+        "_lvlsys3" if args.level_systematics_v3 else "",
+        "_trc" if args.taxa_rank_convention else "",
+        "_stq" if args.shared_taxa_quote else "",
+        "_fss" if args.field_specific_selfcheck else "",
+        "_rat" if args.rules_after_text else "",
+        "_nbst" if args.neighbor_stats else "",
+        "_knnrt" if args.knn_real_text else "",
         "_idx" if args.index_enums else "",
         "_dtknn" if args.doctype_knn else "",
         "_tgrp" if args.taxa_group_rules else "",
@@ -2117,6 +2293,8 @@ def main() -> None:
     ckpt_file = ckpt_dir / f"{run_model_id}_checkpoint.jsonl"
 
     predictions: dict[str, dict[str, Any]] = {}
+    # Audit sink for --log-quote-drops: paper id -> labels removed by the quote check.
+    quote_drops: dict[str, list[dict[str, Any]]] = {}
     if ckpt_file.exists():
         for line in ckpt_file.read_text().splitlines():
             if line.strip():
@@ -2217,6 +2395,8 @@ def main() -> None:
         if isinstance(client, DryRunMockClient):
             client.mock_context = rec
 
+        # Per-paper sink for the quote-drop audit (--log-quote-drops); stays None otherwise.
+        paper_drops: list[dict[str, Any]] = []
         sec_parts = _split_sections_by_chars(sections, max_chars=args.part_chars) if (args.full_text and not args.raw_fulltext) else [sections]
         part_norms: list[dict[str, Any]] = []
         for part_secs in sec_parts:
@@ -2245,6 +2425,12 @@ def main() -> None:
                     eco_term_candidates=eco_term_candidates,
                     level_composition_rule=args.level_composition_rule,
                     floodplain_rule=args.floodplain_rule,
+                    level_systematics_v3=args.level_systematics_v3,
+                    taxa_rank_convention=args.taxa_rank_convention,
+                    shared_taxa_quote=args.shared_taxa_quote,
+                    field_specific_selfcheck=args.field_specific_selfcheck,
+                    rules_after_text=args.rules_after_text,
+                    neighbor_stats=args.neighbor_stats,
                 )
             else:
                 user_prompt = build_rag_user_prompt(
@@ -2268,7 +2454,8 @@ def main() -> None:
                 parsed = decode_indexed_labels(parsed, field_spec)
             if args.per_label_quotes or args.v4_prompt:
                 parsed = parse_and_verify_flat_labels(
-                    parsed, part_text, verify_quotes=not isinstance(client, DryRunMockClient)
+                    parsed, part_text, verify_quotes=not isinstance(client, DryRunMockClient),
+                    drop_log=paper_drops if args.log_quote_drops else None,
                 )
             if args.raw_fulltext:
                 part_norm = strict_normalize_prediction(parsed, field_spec)
@@ -2293,6 +2480,8 @@ def main() -> None:
             part_norms.append(part_norm)
         norm = _union_merge_predictions(part_norms)
         norm["zotitem_ptr_id"] = zot_id
+        if paper_drops:
+            quote_drops[zot_id] = paper_drops
 
         # Dense fallback for habitat if completely empty
         if not norm.get("habitat"):
@@ -2376,6 +2565,24 @@ def main() -> None:
     metrics = evaluate_predictions(gold, predictions, filter_ids=set(dev_ids))
     print_report(f"{run_title} {'[DRY-RUN]' if args.dry_run else ''}", metrics)
 
+    # Quote-drop audit sidecar (--log-quote-drops): written even with --no-save so a
+    # dry audit cannot be confused with a scored run directory.
+    if args.log_quote_drops and not args.dry_run:
+        drops_file = ckpt_dir / f"{run_model_id}_quote_drops.jsonl"
+        with drops_file.open("w", encoding="utf-8") as f_drops:
+            for z_done in dev_ids:
+                if quote_drops.get(z_done):
+                    f_drops.write(
+                        json.dumps({"zotitem_ptr_id": z_done, "dropped": quote_drops[z_done]}, ensure_ascii=False)
+                        + "\n"
+                    )
+        n_dropped = sum(len(v) for v in quote_drops.values())
+        print(
+            f"quote-drop audit: {n_dropped} labels removed by the verbatim-quote check "
+            f"on {len(quote_drops)} papers -> {drops_file.name}",
+            flush=True,
+        )
+
     if not args.no_save and not args.dry_run:
         save_reproducible_run(
             model_id=run_model_id,
@@ -2412,6 +2619,20 @@ def main() -> None:
                 "eco_term_menu": args.eco_term_menu,
                 "sparse_level_doctype_gate": args.sparse_level_doctype_gate,
                 "habitat_detector_preds": args.habitat_detector_preds,
+                "habitat_all": args.habitat_all,
+                "habitat_per_label": args.habitat_per_label,
+                "habitat_appendix": args.habitat_appendix,
+                "volume_calibration": args.volume_calibration,
+                "taxa_verbatim_first": args.taxa_verbatim_first,
+                "negative_few_shots": args.negative_few_shots,
+                "level_systematics_v3": args.level_systematics_v3,
+                "taxa_rank_convention": args.taxa_rank_convention,
+                "shared_taxa_quote": args.shared_taxa_quote,
+                "field_specific_selfcheck": args.field_specific_selfcheck,
+                "rules_after_text": args.rules_after_text,
+                "neighbor_stats": args.neighbor_stats,
+                "knn_real_text": args.knn_real_text,
+                "log_quote_drops": args.log_quote_drops,
             },
         )
 
