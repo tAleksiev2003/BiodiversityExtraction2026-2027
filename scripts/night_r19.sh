@@ -81,8 +81,9 @@ done
 
 # --- 3. sync code + environment ---------------------------------------------
 if git rev-parse --git-dir > /dev/null 2>&1; then
-  git fetch --all --quiet 2>>"$QLOG" || log "git fetch failed (continuing)"
-  git pull --ff-only --quiet 2>>"$QLOG" || log "git pull failed (continuing with local HEAD)"
+  # The Gitea mirror (remote `origin`) is down; GitHub holds the same branch.
+  git fetch github --quiet 2>>"$QLOG" || log "git fetch github failed (continuing)"
+  git merge --ff-only github/lennard_testing --quiet 2>>"$QLOG" || log "ff-merge failed (continuing with local HEAD)"
   log "HEAD $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
 fi
 [ -f .env ] && set -a && source .env && set +a
