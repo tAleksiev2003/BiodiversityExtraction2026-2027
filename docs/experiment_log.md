@@ -687,3 +687,11 @@ OFAT matrix — DS-4.1 and Qwen3.6-27B, each with `--taxa-verbatim-first` and wi
 `..._saia_deepseek-v4.1-flash-1017_autoparser_ctaxa_v4_biknn` (C1 0.6102) and
 `..._hu_hu-reasoning_autoparser_ctaxa_v4_biknn_svcg_ectl_svs_haball` (C1 0.6163). 400 calls total,
 200 of them on SAIA. Summary lands in `outputs/catchup_queue/r19_night_summary.md`.
+
+Both queues run inside tmux sessions on `lenlenovo` (`night_r19`, `night_r18`), the only launch
+mode that survived the ssh session teardown. The R18 runner (volume calibration) was found dead:
+its server-only copy had been launched without `setsid`, its parent shell died and left an orphan
+`sleep` with no payload, so no R18 run would ever have started. `scripts/night_r18.sh` is now
+tracked, waits for the same window *after* R19 (it polls for the `night_r19.sh` process, so the two
+queues never overlap) and runs DS-4.1 + Qwen3.6-27B with `--volume-calibration` (200 calls,
+100 SAIA).
