@@ -1335,6 +1335,7 @@ def build_v4_user_prompt(
     habitat_all: bool = False,
     habitat_per_label: bool = False,
     habitat_appendix: bool = False,
+    volume_calibration: bool = False,
     index_enums: bool = False,
     taxa_group_rules: bool = False,
     level_systematics: bool = False,
@@ -1611,6 +1612,20 @@ def build_v4_user_prompt(
             "woody; the habitat label may still be \"Binnengewässer und Auen\".\n"
         )
 
+    # R18: per-field VOLUME calibration derived from the measured error direction
+    # (C1 fields over-emit +12-36%, names under-emit -33-38% against gold volumes).
+    r18 = ""
+    if volume_calibration:
+        r18 = (
+            "R18 Volume calibration (empirical database rates PER PAPER): biodiversity_level: "
+            "usually 0 or 1 value, rarely 2+ - only when several DISTINCT diversity measures are "
+            "explicitly quantified. ecosystem_type: usually 0 or 1 pair. taxa: when taxa are "
+            "studied, list 2-5 SPECIFIC names - the database records concrete species/genus "
+            "names, NOT group abstractions (no 'Plantae'/'Aves' when species are named); "
+            "group-level entries only for genuinely collective mentions. habitat: all mentioned "
+            "habitats, typically 1.\n"
+        )
+
     hab_appendix = build_habitat_evidence_appendix(sections) if habitat_appendix else ""
 
     return (
@@ -1641,6 +1656,7 @@ def build_v4_user_prompt(
         f"{r14}"
         f"{r15}"
         f"{r16}"
+        f"{r18}"
         "R8 Answer with ONE JSON object only.\n\n"
         "## Reasoning steps (write into \"reasoning\", max 120 words)\n"
         "S1 Study system -> habitat, ecosystem_type\n"
@@ -1719,6 +1735,7 @@ def main() -> None:
     parser.add_argument("--habitat-all", action="store_true", help="R4 wording: list every habitat instead of anchoring on 'usually 1' (habitat recall OFAT)")
     parser.add_argument("--habitat-per-label", action="store_true", help="Main prompt: independent per-habitat verdicts (default-NO, quote-evidenced YES) instead of choose-0..n")
     parser.add_argument("--habitat-appendix", action="store_true", help="Evidence appendix: keyword excerpts for all 6 habitats from the FULL text + R17 database convention rule")
+    parser.add_argument("--volume-calibration", action="store_true", help="R18: per-field volume calibration referenced to measured gold label volumes (level/eco sparser, taxa names more specific)")
     parser.add_argument("--german-glossary", action="store_true", help="Fill missing german_name labels from the train-derived Latin->German glossary")
     parser.add_argument("--field-retrieval", action="store_true", help="Add positive field-focused training examples for ecosystem_service and biodiversity_level")
     parser.add_argument("--doc-type-scale", action="store_true", help="Ask for a doc_type and drop ecosystem_service on report/policy/brochure/book documents")
@@ -1879,6 +1896,7 @@ def main() -> None:
         "_haball" if args.habitat_all else "",
         "_habpl" if args.habitat_per_label else "",
         "_habapp" if args.habitat_appendix else "",
+        "_volcal" if args.volume_calibration else "",
         "_idx" if args.index_enums else "",
         "_dtknn" if args.doctype_knn else "",
         "_tgrp" if args.taxa_group_rules else "",
@@ -2014,6 +2032,7 @@ def main() -> None:
                     habitat_all=args.habitat_all,
                     habitat_per_label=args.habitat_per_label,
                     habitat_appendix=args.habitat_appendix,
+                    volume_calibration=args.volume_calibration,
                     index_enums=args.index_enums,
                     taxa_group_rules=args.taxa_group_rules,
                     level_systematics=args.level_systematics,
