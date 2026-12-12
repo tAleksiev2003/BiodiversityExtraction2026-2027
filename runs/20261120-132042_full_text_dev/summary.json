@@ -1,0 +1,241 @@
+{
+  "model": "deepseek-v4.1-flash-1017",
+  "dry_run": false,
+  "verbatim_check_settings": {
+    "enabled": true,
+    "quote_match_threshold": 90,
+    "min_quote_words": 3,
+    "max_quote_words": 60,
+    "min_verified_quotes": 1
+  },
+  "documents": 100,
+  "documents_finished": 100,
+  "stopped": null,
+  "documents_in_one_call": 98,
+  "documents_in_parts": {
+    "5SIYLM9W": 2,
+    "3WEEGFGW": 7
+  },
+  "not_converted": [],
+  "failed": {},
+  "answer_statuses": {
+    "ok": 107
+  },
+  "parallel_requests": 8,
+  "wall_clock_seconds": 73.1,
+  "wall_clock_seconds_per_request": null,
+  "requests": {
+    "api_requests": 0,
+    "retries": 0,
+    "request_seconds_total": 0.0,
+    "cache_hits": 214,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      },
+      "key 2": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      }
+    },
+    "average_request_seconds": null
+  },
+  "verbatim_check": {
+    "all_fields": {
+      "checked": 696,
+      "kept": 691,
+      "dropped": {
+        "C1": 1,
+        "C2": 0,
+        "C3": 0,
+        "C4": 4,
+        "C5": 0
+      },
+      "dropped_share": {
+        "C1": 0.0014367816091954023,
+        "C2": 0.0,
+        "C3": 0.0,
+        "C4": 0.005747126436781609,
+        "C5": 0.0
+      }
+    },
+    "per_field": {
+      "biodiversity_level": {
+        "checked": 208,
+        "kept": 205,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 3,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.014423076923076924,
+          "C5": 0.0
+        }
+      },
+      "biodiversity_variable": {
+        "checked": 98,
+        "kept": 98,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0
+        }
+      },
+      "ecosystem_service": {
+        "checked": 34,
+        "kept": 34,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0
+        }
+      },
+      "ecosystem_type": {
+        "checked": 57,
+        "kept": 56,
+        "dropped": {
+          "C1": 1,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.017543859649122806,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0
+        }
+      },
+      "habitat": {
+        "checked": 119,
+        "kept": 119,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0
+        }
+      },
+      "taxa": {
+        "checked": 180,
+        "kept": 179,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 1,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.005555555555555556,
+          "C5": 0.0
+        }
+      }
+    }
+  },
+  "field_prompts": {
+    "biodiversity_level": {
+      "prompt": "level_v1.txt",
+      "requests": 0,
+      "papers_replaced": 100,
+      "failed": {},
+      "papers_with_fallback": 0
+    }
+  },
+  "min_confidence": {
+    "applied": false,
+    "thresholds": {},
+    "papers_with_drops": 0,
+    "labels_dropped": 0,
+    "labels_dropped_per_field": {}
+  },
+  "ecosystem_type_rule": {
+    "applied": true,
+    "reason": null,
+    "land_only_habitats": [
+      "Agrar- und Offenland",
+      "Boden",
+      "Urbane Räume"
+    ],
+    "terms_dropped": [
+      null,
+      "Äcker und Ackerbrachen"
+    ],
+    "papers_dropped": 8,
+    "ecosystem_type_entries_dropped": 8,
+    "dropped_per_paper": {
+      "29Q84X7V": 1,
+      "42ELXZ2H": 1,
+      "42STMMQA": 1,
+      "49Z7RPDP": 1,
+      "6792YBL7": 1,
+      "6DCMK7GA": 1,
+      "BMTEN2FG": 1,
+      "WW9EZUVE": 1
+    }
+  },
+  "service_rule": {
+    "applied": true,
+    "reason": null,
+    "papers_dropped": 13,
+    "ecosystem_service_entries_dropped": 14,
+    "dropped_per_paper": {
+      "25ABQZIH": 1,
+      "2RGQT8TU": 2,
+      "3439JHQD": 1,
+      "3TWLQG7F": 1,
+      "5LC5W7KF": 1,
+      "5SIYLM9W": 1,
+      "5XHDHCIQ": 1,
+      "6DCMK7GA": 1,
+      "7AYVH7FI": 1,
+      "885FDL5Z": 1,
+      "8HFL2MPL": 1,
+      "8ZESW42A": 1,
+      "V477VCE6": 1
+    }
+  }
+}

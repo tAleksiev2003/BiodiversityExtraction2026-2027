@@ -1,0 +1,85 @@
+{
+  "pipeline": "verify",
+  "source_run": "runs/20261119-140809_full_text_dev_model_deepseek_v41",
+  "model": "deepseek-v4.1-flash-1017",
+  "dry_run": false,
+  "documents": 100,
+  "documents_finished": 100,
+  "stopped": null,
+  "failed": {},
+  "not_converted": [],
+  "calls": 88,
+  "answer_statuses": {
+    "ok": 88
+  },
+  "decisions_per_field": {
+    "biodiversity_level": {
+      "candidates": 69,
+      "kept": 39,
+      "dropped": 30,
+      "kept_without_valid_decision": 0,
+      "drop_not_applied": 0
+    },
+    "ecosystem_service": {
+      "candidates": 34,
+      "kept": 15,
+      "dropped": 19,
+      "kept_without_valid_decision": 0,
+      "drop_not_applied": 0
+    },
+    "ecosystem_type": {
+      "candidates": 56,
+      "kept": 52,
+      "dropped": 4,
+      "kept_without_valid_decision": 0,
+      "drop_not_applied": 0
+    },
+    "taxa": {
+      "candidates": 179,
+      "kept": 167,
+      "dropped": 12,
+      "kept_without_valid_decision": 0,
+      "drop_not_applied": 0
+    }
+  },
+  "parallel_requests": 8,
+  "wall_clock_seconds": 180.0,
+  "requests": {
+    "api_requests": 88,
+    "retries": 0,
+    "request_seconds_total": 819.6286918334663,
+    "cache_hits": 0,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 40,
+        "rejected": null,
+        "remaining_quota": {
+          "x-ratelimit-remaining-requests-10s": "9",
+          "x-ratelimit-remaining-requests-hour": "309",
+          "x-ratelimit-remaining-requests-day": "347"
+        },
+        "rate_limits": {
+          "x-ratelimit-limit-requests-10s": "10",
+          "x-ratelimit-limit-requests-hour": "400",
+          "x-ratelimit-limit-requests-day": "800"
+        }
+      },
+      "key 2": {
+        "requests": 48,
+        "rejected": null,
+        "remaining_quota": {
+          "x-ratelimit-remaining-requests-10s": "4",
+          "x-ratelimit-remaining-requests-hour": "286",
+          "x-ratelimit-remaining-requests-day": "290"
+        },
+        "rate_limits": {
+          "x-ratelimit-limit-requests-10s": "10",
+          "x-ratelimit-limit-requests-hour": "400",
+          "x-ratelimit-limit-requests-day": "800"
+        }
+      }
+    },
+    "average_request_seconds": 9.313962407198481
+  }
+}

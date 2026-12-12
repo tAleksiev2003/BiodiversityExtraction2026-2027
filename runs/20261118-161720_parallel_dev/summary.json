@@ -1,0 +1,234 @@
+{
+  "pipeline": "parallel",
+  "model": "qwen3-30b-a3b-instruct-2507",
+  "dry_run": false,
+  "verbatim_check_settings": {
+    "enabled": true,
+    "quote_match_threshold": 90,
+    "min_quote_words": 5,
+    "max_quote_words": 60,
+    "min_verified_quotes": 1
+  },
+  "merge_settings": {
+    "min_chunks_per_label": 1
+  },
+  "documents": 100,
+  "documents_finished": 52,
+  "stopped": "Stopped by Ctrl + C.",
+  "chunks": {
+    "max_chunk_tokens": 16000,
+    "max_chunks_per_document": 20,
+    "chunked_part_tokens": 240000,
+    "chunks_total": 505,
+    "chunks_per_document_median": 2.0,
+    "chunks_per_document_max": 22,
+    "documents_in_one_chunk": 35,
+    "enlarged": {
+      "2E9XWUUE": 31666,
+      "2RXMDX8I": 37560,
+      "3LGPK6BL": 30945,
+      "3WEEGFGW": 240000,
+      "4YXRYRJC": 31244,
+      "4Z67G9T5": 17163,
+      "5SIYLM9W": 62459,
+      "6BKNRKUA": 24992,
+      "6G2THNDX": 38003,
+      "885FDL5Z": 28866
+    },
+    "capped": {
+      "3WEEGFGW": 22
+    }
+  },
+  "not_converted": [],
+  "failed": {},
+  "answer_statuses": {
+    "ok": 340
+  },
+  "parallel_requests": 8,
+  "preparation_seconds": 123.8,
+  "extraction_seconds": 3096.3,
+  "wall_clock_seconds": 3220.0,
+  "wall_clock_seconds_per_request": 7.8,
+  "requests": {
+    "api_requests": 397,
+    "retries": 8,
+    "request_seconds_total": 10146.321148412535,
+    "cache_hits": 3,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 396,
+        "rejected": null,
+        "remaining_quota": {
+          "x-ratelimit-remaining-requests-10s": "9",
+          "x-ratelimit-remaining-requests-hour": "2",
+          "x-ratelimit-remaining-requests-day": "305"
+        },
+        "rate_limits": {
+          "x-ratelimit-limit-requests-10s": "10",
+          "x-ratelimit-limit-requests-hour": "400",
+          "x-ratelimit-limit-requests-day": "800"
+        }
+      },
+      "key 2": {
+        "requests": 1,
+        "rejected": null,
+        "remaining_quota": {
+          "x-ratelimit-remaining-requests-10s": "10",
+          "x-ratelimit-remaining-requests-hour": "400",
+          "x-ratelimit-remaining-requests-day": "0"
+        },
+        "rate_limits": {
+          "x-ratelimit-limit-requests-10s": "10",
+          "x-ratelimit-limit-requests-hour": "400",
+          "x-ratelimit-limit-requests-day": "800"
+        }
+      }
+    },
+    "average_request_seconds": 25.557484001039132
+  },
+  "verbatim_check": {
+    "all_fields": {
+      "checked": 1732,
+      "kept": 1463,
+      "dropped": {
+        "C1": 28,
+        "C2": 6,
+        "C3": 150,
+        "C4": 85,
+        "C5": 0,
+        "vote": 0
+      },
+      "dropped_share": {
+        "C1": 0.016166281755196306,
+        "C2": 0.003464203233256351,
+        "C3": 0.08660508083140878,
+        "C4": 0.04907621247113164,
+        "C5": 0.0,
+        "vote": 0.0
+      }
+    },
+    "per_field": {
+      "biodiversity_level": {
+        "checked": 233,
+        "kept": 200,
+        "dropped": {
+          "C1": 12,
+          "C2": 0,
+          "C3": 12,
+          "C4": 9,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.05150214592274678,
+          "C2": 0.0,
+          "C3": 0.05150214592274678,
+          "C4": 0.03862660944206009,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "biodiversity_variable": {
+        "checked": 364,
+        "kept": 325,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 22,
+          "C4": 17,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.06043956043956044,
+          "C4": 0.046703296703296704,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "ecosystem_service": {
+        "checked": 129,
+        "kept": 100,
+        "dropped": {
+          "C1": 5,
+          "C2": 6,
+          "C3": 12,
+          "C4": 6,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.03875968992248062,
+          "C2": 0.046511627906976744,
+          "C3": 0.09302325581395349,
+          "C4": 0.046511627906976744,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "ecosystem_type": {
+        "checked": 213,
+        "kept": 183,
+        "dropped": {
+          "C1": 3,
+          "C2": 0,
+          "C3": 17,
+          "C4": 10,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.014084507042253521,
+          "C2": 0.0,
+          "C3": 0.07981220657276995,
+          "C4": 0.046948356807511735,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "habitat": {
+        "checked": 320,
+        "kept": 263,
+        "dropped": {
+          "C1": 5,
+          "C2": 0,
+          "C3": 35,
+          "C4": 17,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.015625,
+          "C2": 0.0,
+          "C3": 0.109375,
+          "C4": 0.053125,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "taxa": {
+        "checked": 473,
+        "kept": 392,
+        "dropped": {
+          "C1": 3,
+          "C2": 0,
+          "C3": 52,
+          "C4": 26,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.006342494714587738,
+          "C2": 0.0,
+          "C3": 0.10993657505285412,
+          "C4": 0.05496828752642706,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "rule": "every field from base, the taxa entries from taxa_from",
+  "base": "runs/20261119-115739_parallel_dev_prompt_v2",
+  "taxa_from": "runs/20261119-115620_full_text_dev_prompt_v2",
+  "documents": 100
+}

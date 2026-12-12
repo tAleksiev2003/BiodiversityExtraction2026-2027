@@ -1,0 +1,179 @@
+{
+  "model": "deepseek-v4-flash-0731",
+  "dry_run": false,
+  "verbatim_check_settings": {
+    "enabled": true,
+    "quote_match_threshold": 90,
+    "min_quote_words": 1,
+    "max_quote_words": 60,
+    "min_verified_quotes": 1
+  },
+  "documents": 100,
+  "documents_finished": 100,
+  "stopped": null,
+  "documents_in_one_call": 98,
+  "documents_in_parts": {
+    "5SIYLM9W": 2,
+    "3WEEGFGW": 7
+  },
+  "not_converted": [],
+  "failed": {},
+  "answer_statuses": {
+    "ok": 107
+  },
+  "parallel_requests": 8,
+  "wall_clock_seconds": 72.3,
+  "wall_clock_seconds_per_request": null,
+  "requests": {
+    "api_requests": 0,
+    "retries": 0,
+    "request_seconds_total": 0.0,
+    "cache_hits": 107,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      },
+      "key 2": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      }
+    },
+    "average_request_seconds": null
+  },
+  "verbatim_check": {
+    "all_fields": {
+      "checked": 924,
+      "kept": 814,
+      "dropped": {
+        "C1": 0,
+        "C2": 8,
+        "C3": 2,
+        "C4": 100,
+        "C5": 0
+      },
+      "dropped_share": {
+        "C1": 0.0,
+        "C2": 0.008658008658008658,
+        "C3": 0.0021645021645021645,
+        "C4": 0.10822510822510822,
+        "C5": 0.0
+      }
+    },
+    "per_field": {
+      "biodiversity_level": {
+        "checked": 114,
+        "kept": 112,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 2,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.017543859649122806,
+          "C5": 0.0
+        }
+      },
+      "biodiversity_variable": {
+        "checked": 246,
+        "kept": 201,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 45,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.18292682926829268,
+          "C5": 0.0
+        }
+      },
+      "ecosystem_service": {
+        "checked": 106,
+        "kept": 46,
+        "dropped": {
+          "C1": 0,
+          "C2": 8,
+          "C3": 0,
+          "C4": 52,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.07547169811320754,
+          "C3": 0.0,
+          "C4": 0.49056603773584906,
+          "C5": 0.0
+        }
+      },
+      "ecosystem_type": {
+        "checked": 118,
+        "kept": 116,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 1,
+          "C4": 1,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.00847457627118644,
+          "C4": 0.00847457627118644,
+          "C5": 0.0
+        }
+      },
+      "habitat": {
+        "checked": 119,
+        "kept": 118,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 1,
+          "C4": 0,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.008403361344537815,
+          "C4": 0.0,
+          "C5": 0.0
+        }
+      },
+      "taxa": {
+        "checked": 221,
+        "kept": 221,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0
+        }
+      }
+    }
+  }
+}

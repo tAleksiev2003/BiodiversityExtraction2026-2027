@@ -1,0 +1,62 @@
+{
+  "split": "dev",
+  "documents_selected": 100,
+  "documents_converted": 100,
+  "documents_not_converted": [],
+  "pages": {
+    "min": 2,
+    "median": 16.0,
+    "mean": 96.09,
+    "max": 2218
+  },
+  "pages_total": 9609,
+  "documents_over_50_pages": 30,
+  "full_text_tokens": {
+    "min": 1671,
+    "median": 20215.5,
+    "mean": 95839.29,
+    "max": 2387800
+  },
+  "documents_over_256000_tokens": 8,
+  "documents_over_1000000_tokens": 2,
+  "chunking_headings": 100,
+  "chunking_fallback": 0,
+  "fallback_share": 0.0,
+  "chunks_total": 2168,
+  "chunks_per_document": {
+    "min": 1,
+    "median": 4.0,
+    "mean": 21.68,
+    "max": 837
+  },
+  "chunk_tokens": {
+    "min": 127,
+    "median": 6817.5,
+    "mean": 6280.99,
+    "max": 8000
+  },
+  "documents_without_chunks": 0,
+  "documents_with_splits": 43,
+  "splits_total": 221,
+  "borders_without_overlap_total": 0,
+  "conversion_seconds": {
+    "min": 1.16,
+    "median": 27.46,
+    "mean": 157.83,
+    "max": 4537.78
+  },
+  "conversion_seconds_total": 15782.53,
+  "conversion_seconds_per_page": {
+    "min": 0.18,
+    "median": 1.28,
+    "mean": 1.94,
+    "max": 12.15
+  },
+  "settings": {
+    "tokenizer": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "max_chunk_tokens": 8000,
+    "chunk_overlap_tokens": 200,
+    "min_headings": 1,
+    "do_ocr": true
+  }
+}

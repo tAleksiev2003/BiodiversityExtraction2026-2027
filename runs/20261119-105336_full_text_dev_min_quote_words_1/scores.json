@@ -1,0 +1,81 @@
+{
+  "documents": 100,
+  "fields": {
+    "habitat": {
+      "true_positives": 91,
+      "false_positives": 20,
+      "false_negatives": 47,
+      "precision": 0.8198198198198198,
+      "recall": 0.6594202898550725,
+      "f1": 0.7309236947791166
+    },
+    "biodiversity_level": {
+      "true_positives": 33,
+      "false_positives": 78,
+      "false_negatives": 34,
+      "precision": 0.2972972972972973,
+      "recall": 0.4925373134328358,
+      "f1": 0.37078651685393266
+    },
+    "ecosystem_type.category": {
+      "true_positives": 39,
+      "false_positives": 44,
+      "false_negatives": 7,
+      "precision": 0.46987951807228917,
+      "recall": 0.8478260869565217,
+      "f1": 0.6046511627906976
+    },
+    "ecosystem_type.term": {
+      "true_positives": 36,
+      "false_positives": 75,
+      "false_negatives": 17,
+      "precision": 0.32432432432432434,
+      "recall": 0.6792452830188679,
+      "f1": 0.4390243902439024
+    },
+    "taxa.species_group": {
+      "true_positives": 77,
+      "false_positives": 56,
+      "false_negatives": 29,
+      "precision": 0.5789473684210527,
+      "recall": 0.7264150943396226,
+      "f1": 0.6443514644351465
+    },
+    "taxa.scientific_name": {
+      "true_positives": 49,
+      "false_positives": 115,
+      "false_negatives": 148,
+      "precision": 0.29878048780487804,
+      "recall": 0.24873096446700507,
+      "f1": 0.2714681440443213
+    },
+    "taxa.german_name": {
+      "true_positives": 77,
+      "false_positives": 117,
+      "false_negatives": 154,
+      "precision": 0.39690721649484534,
+      "recall": 0.3333333333333333,
+      "f1": 0.36235294117647054
+    },
+    "ecosystem_service.category": {
+      "true_positives": 4,
+      "false_positives": 25,
+      "false_negatives": 4,
+      "precision": 0.13793103448275862,
+      "recall": 0.5,
+      "f1": 0.2162162162162162
+    },
+    "ecosystem_service.term": {
+      "true_positives": 3,
+      "false_positives": 39,
+      "false_negatives": 5,
+      "precision": 0.07142857142857142,
+      "recall": 0.375,
+      "f1": 0.12
+    }
+  },
+  "task_scores": {
+    "c1": 0.5579474458205591,
+    "c2b": 0.33086254712101454
+  }
+}

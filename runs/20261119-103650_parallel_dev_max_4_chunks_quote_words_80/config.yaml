@@ -1,0 +1,71 @@
+paths:
+  pdfs_train: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/raw/pdfs/train
+  pdfs_dev: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/raw/pdfs/dev
+  pdfs_test: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/raw/pdfs/test
+  references_train: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/raw/references/train.jsonl
+  references_dev: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/raw/references/dev.jsonl
+  references_dev_with_pdf: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/processed/dev_with_pdf.jsonl
+  schema_core: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/schemas/core_fields.json
+  schema_biodiversity: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/schemas/biodiversity.json
+  term_to_category: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/labels/term_to_category.json
+  variable_vocabulary: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/labels/variable_vocabulary.json
+  prompt_extraction: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/config/prompts/extraction_v2.txt
+  prompt_extraction_chunked: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/config/prompts/extraction_chunk_v1.txt
+  prompt_retry_invalid_json: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/config/prompts/retry_invalid_json.txt
+  processed: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/processed
+  docling: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/processed/docling
+  runs: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/runs
+  cache: /Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/data/processed/llm_cache
+data:
+  dev_subset_size: 100
+  dev_subset_seed: 42
+baselines:
+  random_seed: 42
+models:
+  full_text: deepseek-v4-flash-0731
+  full_text_fallback: glm-5.3-flash
+  chunked: deepseek-v4-flash-0731
+  full_text_context_tokens: 1000000
+  chunked_context_tokens: 256000
+  full_text_part_tokens: 900000
+  chunked_part_tokens: 240000
+llm:
+  base_url: https://chat-ai.academiccloud.de/v1
+  api_key_env: SAIA_API_KEY
+  temperature: 0
+  timeout_seconds: 900
+  max_retries: 3
+  retry_initial_wait_seconds: 10
+  retry_max_wait_seconds: 120
+  requests_per_10_seconds: 10
+  requests_per_hour: 400
+  requests_per_day: 800
+  max_concurrent_requests_per_key: 4
+pdf_conversion:
+  do_ocr: true
+  do_table_structure: true
+  document_timeout_seconds: null
+  max_workers: 2
+chunking:
+  tokenizer: Qwen/Qwen3-30B-A3B-Instruct-2507
+  max_chunk_tokens: 16000
+  max_chunks_per_document: 4
+  chunk_overlap_tokens: 200
+  min_headings: 1
+statistics:
+  long_document_pages: 50
+verbatim_check:
+  enabled: true
+  quote_match_threshold: 90
+  min_quote_words: 5
+  max_quote_words: 80
+  min_verified_quotes: 1
+parallel:
+  one_chunk_as_full_text: true
+merge:
+  min_chunks_per_label: 1
+prompt:
+  vocabulary_top_n: 50
+evaluation:
+  task: all
+  categorical_only: true

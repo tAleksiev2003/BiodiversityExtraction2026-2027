@@ -1,0 +1,221 @@
+{
+  "pipeline": "parallel",
+  "model": "qwen3-30b-a3b-instruct-2507",
+  "dry_run": false,
+  "verbatim_check_settings": {
+    "enabled": true,
+    "quote_match_threshold": 90,
+    "min_quote_words": 5,
+    "max_quote_words": 60,
+    "min_verified_quotes": 1
+  },
+  "merge_settings": {
+    "min_chunks_per_label": 1
+  },
+  "documents": 3,
+  "documents_finished": 3,
+  "stopped": null,
+  "chunks": {
+    "max_chunk_tokens": 16000,
+    "max_chunks_per_document": 20,
+    "chunked_part_tokens": 240000,
+    "chunks_total": 3,
+    "chunks_per_document_median": 1,
+    "chunks_per_document_max": 1,
+    "documents_in_one_chunk": 3,
+    "enlarged": {},
+    "capped": {}
+  },
+  "not_converted": [],
+  "failed": {},
+  "answer_statuses": {
+    "ok": 3
+  },
+  "parallel_requests": 8,
+  "preparation_seconds": 0.2,
+  "extraction_seconds": 129.4,
+  "wall_clock_seconds": 129.6,
+  "wall_clock_seconds_per_request": 32.35,
+  "requests": {
+    "api_requests": 4,
+    "retries": 1,
+    "request_seconds_total": 23.00386433303356,
+    "cache_hits": 0,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 3,
+        "rejected": null,
+        "remaining_quota": {
+          "x-ratelimit-remaining-requests-10s": "9",
+          "x-ratelimit-remaining-requests-hour": "396",
+          "x-ratelimit-remaining-requests-day": "703"
+        },
+        "rate_limits": {
+          "x-ratelimit-limit-requests-10s": "10",
+          "x-ratelimit-limit-requests-hour": "400",
+          "x-ratelimit-limit-requests-day": "800"
+        }
+      },
+      "key 2": {
+        "requests": 1,
+        "rejected": null,
+        "remaining_quota": {
+          "x-ratelimit-remaining-requests-10s": "10",
+          "x-ratelimit-remaining-requests-hour": "400",
+          "x-ratelimit-remaining-requests-day": "0"
+        },
+        "rate_limits": {
+          "x-ratelimit-limit-requests-10s": "10",
+          "x-ratelimit-limit-requests-hour": "400",
+          "x-ratelimit-limit-requests-day": "800"
+        }
+      }
+    },
+    "average_request_seconds": 5.75096608325839
+  },
+  "verbatim_check": {
+    "all_fields": {
+      "checked": 18,
+      "kept": 18,
+      "dropped": {
+        "C1": 0,
+        "C2": 0,
+        "C3": 0,
+        "C4": 0,
+        "C5": 0,
+        "vote": 0
+      },
+      "dropped_share": {
+        "C1": 0.0,
+        "C2": 0.0,
+        "C3": 0.0,
+        "C4": 0.0,
+        "C5": 0.0,
+        "vote": 0.0
+      }
+    },
+    "per_field": {
+      "biodiversity_level": {
+        "checked": 3,
+        "kept": 3,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "biodiversity_variable": {
+        "checked": 3,
+        "kept": 3,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "ecosystem_service": {
+        "checked": 1,
+        "kept": 1,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "ecosystem_type": {
+        "checked": 2,
+        "kept": 2,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "habitat": {
+        "checked": 3,
+        "kept": 3,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "taxa": {
+        "checked": 6,
+        "kept": 6,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 0,
+          "C4": 0,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.0,
+          "C4": 0.0,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      }
+    }
+  }
+}

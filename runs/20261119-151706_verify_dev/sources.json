@@ -1,0 +1,21 @@
+{
+  "source_run": "runs/20261119-140809_full_text_dev_model_deepseek_v41",
+  "source_commit": "a3c820ddbc3a43bf10762df06a880657a06b4267-dirty",
+  "source_prompt": "/Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/config/prompts/extraction_v4.txt",
+  "source_model": "deepseek-v4.1-flash-1017",
+  "verify_prompt": "/Users/minha/Studium/ANLP/BiodiversityExtraction2026-2027/config/prompts/verify_v1.txt",
+  "verify_model": "deepseek-v4.1-flash-1017",
+  "temperature": 0,
+  "candidate_fields": [
+    "biodiversity_level",
+    "ecosystem_service",
+    "ecosystem_type",
+    "taxa"
+  ],
+  "applied_fields": [
+    "biodiversity_level",
+    "ecosystem_service",
+    "ecosystem_type",
+    "taxa"
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "pipeline": "parallel",
+  "model": "deepseek-v4-flash-0731",
+  "dry_run": false,
+  "verbatim_check_settings": {
+    "enabled": true,
+    "quote_match_threshold": 90,
+    "min_quote_words": 3,
+    "max_quote_words": 60,
+    "min_verified_quotes": 1
+  },
+  "merge_settings": {
+    "min_chunks_per_label": 1
+  },
+  "parallel_settings": {
+    "one_chunk_as_full_text": true
+  },
+  "documents": 100,
+  "documents_finished": 100,
+  "stopped": null,
+  "chunks": {
+    "max_chunk_tokens": 16000,
+    "max_chunks_per_document": 4,
+    "chunked_part_tokens": 240000,
+    "chunks_total": 255,
+    "chunks_per_document_median": 2.0,
+    "chunks_per_document_max": 22,
+    "documents_in_one_chunk": 35,
+    "documents_sent_as_full_text": 35,
+    "enlarged": {
+      "2E9XWUUE": 125793,
+      "2EUNPHDZ": 58593,
+      "2P53UVJA": 60200,
+      "2RXMDX8I": 155070,
+      "3E8X2AK3": 52913,
+      "3LGPK6BL": 137602,
+      "3WEEGFGW": 240000,
+      "3Z5BFIBL": 61410,
+      "46RX4AEN": 62554,
+      "4YXRYRJC": 115126,
+      "4Z67G9T5": 73771,
+      "5SIYLM9W": 240000,
+      "5TMUACTH": 31182,
+      "64BS3HZ3": 27496,
+      "6792YBL7": 29448,
+      "6BKNRKUA": 90913,
+      "6CMGEZPD": 24915,
+      "6D23L7B5": 64515,
+      "6G2THNDX": 160143,
+      "7DSY6RMR": 45675,
+      "7EUNQX3Z": 31617,
+      "84P9CN4J": 22214,
+      "885FDL5Z": 101745,
+      "8GEYSUXR": 29907,
+      "8Q86MQJE": 48617,
+      "QR5QGMTI": 29854
+    },
+    "capped": {
+      "3WEEGFGW": 22,
+      "5SIYLM9W": 6
+    }
+  },
+  "not_converted": [],
+  "failed": {},
+  "answer_statuses": {
+    "ok": 254,
+    "ok_after_retry": 1
+  },
+  "parallel_requests": 8,
+  "preparation_seconds": 120.5,
+  "extraction_seconds": 3.2,
+  "wall_clock_seconds": 123.7,
+  "wall_clock_seconds_per_request": null,
+  "requests": {
+    "api_requests": 0,
+    "retries": 0,
+    "request_seconds_total": 0.0,
+    "cache_hits": 256,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      },
+      "key 2": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      }
+    },
+    "average_request_seconds": null
+  },
+  "verbatim_check": {
+    "all_fields": {
+      "checked": 1443,
+      "kept": 1278,
+      "dropped": {
+        "C1": 1,
+        "C2": 8,
+        "C3": 129,
+        "C4": 27,
+        "C5": 0,
+        "vote": 0
+      },
+      "dropped_share": {
+        "C1": 0.000693000693000693,
+        "C2": 0.005544005544005544,
+        "C3": 0.0893970893970894,
+        "C4": 0.018711018711018712,
+        "C5": 0.0,
+        "vote": 0.0
+      }
+    },
+    "per_field": {
+      "biodiversity_level": {
+        "checked": 173,
+        "kept": 170,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 2,
+          "C4": 1,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.011560693641618497,
+          "C4": 0.005780346820809248,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "biodiversity_variable": {
+        "checked": 297,
+        "kept": 241,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 45,
+          "C4": 11,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.15151515151515152,
+          "C4": 0.037037037037037035,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "ecosystem_service": {
+        "checked": 121,
+        "kept": 57,
+        "dropped": {
+          "C1": 0,
+          "C2": 8,
+          "C3": 47,
+          "C4": 9,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.06611570247933884,
+          "C3": 0.3884297520661157,
+          "C4": 0.0743801652892562,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "ecosystem_type": {
+        "checked": 191,
+        "kept": 183,
+        "dropped": {
+          "C1": 1,
+          "C2": 0,
+          "C3": 5,
+          "C4": 2,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.005235602094240838,
+          "C2": 0.0,
+          "C3": 0.02617801047120419,
+          "C4": 0.010471204188481676,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "habitat": {
+        "checked": 238,
+        "kept": 227,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 9,
+          "C4": 2,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.037815126050420166,
+          "C4": 0.008403361344537815,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      },
+      "taxa": {
+        "checked": 423,
+        "kept": 400,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 21,
+          "C4": 2,
+          "C5": 0,
+          "vote": 0
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.04964539007092199,
+          "C4": 0.004728132387706856,
+          "C5": 0.0,
+          "vote": 0.0
+        }
+      }
+    }
+  }
+}

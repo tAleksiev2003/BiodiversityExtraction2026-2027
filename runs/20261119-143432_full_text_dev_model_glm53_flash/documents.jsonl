@@ -1,0 +1,6 @@
+{"document_id": "25RIYD2C", "status": "done", "token_count": 2688, "part_count": 1, "labels_kept": 5, "answer_statuses": ["ok"], "requests_sent": 1, "error": null, "seconds": 508.6}
+{"document_id": "2P53UVJA", "status": "done", "token_count": 205109, "part_count": 1, "labels_kept": 0, "answer_statuses": ["ok"], "requests_sent": 1, "error": null, "seconds": 868.7}
+{"document_id": "29Q84X7V", "status": "done", "token_count": 11145, "part_count": 1, "labels_kept": 3, "answer_statuses": ["ok"], "requests_sent": 1, "error": null, "seconds": 975.5}
+{"document_id": "25ABQZIH", "status": "failed", "token_count": 7835, "part_count": 1, "labels_kept": 0, "answer_statuses": [], "requests_sent": 0, "error": "HTTP 503", "seconds": 1573.3}
+{"document_id": "2RGQT8TU", "status": "failed", "token_count": 8894, "part_count": 1, "labels_kept": 0, "answer_statuses": [], "requests_sent": 0, "error": "HTTP 503", "seconds": 1065.0}
+{"document_id": "38EBGVBF", "status": "done", "token_count": 36075, "part_count": 1, "labels_kept": 1, "answer_statuses": ["ok"], "requests_sent": 1, "error": null, "seconds": 247.3}

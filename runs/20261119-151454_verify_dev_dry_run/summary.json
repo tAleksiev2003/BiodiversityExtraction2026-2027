@@ -1,0 +1,56 @@
+{
+  "pipeline": "verify",
+  "source_run": "runs/20261119-140809_full_text_dev_model_deepseek_v41",
+  "model": "deepseek-v4.1-flash-1017",
+  "dry_run": true,
+  "documents": 100,
+  "documents_finished": 100,
+  "stopped": null,
+  "failed": {},
+  "not_converted": [],
+  "calls": 88,
+  "answer_statuses": {
+    "dry_run": 88
+  },
+  "decisions_per_field": {
+    "biodiversity_level": {
+      "candidates": 69,
+      "kept": 69,
+      "dropped": 0,
+      "kept_without_valid_decision": 69,
+      "drop_not_applied": 0
+    },
+    "ecosystem_service": {
+      "candidates": 34,
+      "kept": 34,
+      "dropped": 0,
+      "kept_without_valid_decision": 34,
+      "drop_not_applied": 0
+    },
+    "ecosystem_type": {
+      "candidates": 56,
+      "kept": 56,
+      "dropped": 0,
+      "kept_without_valid_decision": 56,
+      "drop_not_applied": 0
+    },
+    "taxa": {
+      "candidates": 179,
+      "kept": 179,
+      "dropped": 0,
+      "kept_without_valid_decision": 179,
+      "drop_not_applied": 0
+    }
+  },
+  "parallel_requests": 4,
+  "wall_clock_seconds": 74.2,
+  "requests": {
+    "api_requests": 0,
+    "retries": 0,
+    "request_seconds_total": 0.0,
+    "cache_hits": 0,
+    "dry_run_requests": 88,
+    "per_key": {},
+    "average_request_seconds": null
+  }
+}

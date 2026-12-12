@@ -1,0 +1,218 @@
+{
+  "pipeline": "parallel",
+  "model": "qwen3-30b-a3b-instruct-2507",
+  "dry_run": false,
+  "verbatim_check_settings": {
+    "enabled": true,
+    "quote_match_threshold": 90,
+    "min_quote_words": 5,
+    "max_quote_words": 60,
+    "min_verified_quotes": 1
+  },
+  "merge_settings": {
+    "min_chunks_per_label": 2
+  },
+  "documents": 100,
+  "documents_finished": 100,
+  "stopped": null,
+  "chunks": {
+    "max_chunk_tokens": 16000,
+    "max_chunks_per_document": 20,
+    "chunked_part_tokens": 240000,
+    "chunks_total": 505,
+    "chunks_per_document_median": 2.0,
+    "chunks_per_document_max": 22,
+    "documents_in_one_chunk": 35,
+    "enlarged": {
+      "2E9XWUUE": 31666,
+      "2RXMDX8I": 37560,
+      "3LGPK6BL": 30945,
+      "3WEEGFGW": 240000,
+      "4YXRYRJC": 31244,
+      "4Z67G9T5": 17163,
+      "5SIYLM9W": 62459,
+      "6BKNRKUA": 24992,
+      "6G2THNDX": 38003,
+      "885FDL5Z": 28866
+    },
+    "capped": {
+      "3WEEGFGW": 22
+    }
+  },
+  "not_converted": [],
+  "failed": {},
+  "answer_statuses": {
+    "ok": 505
+  },
+  "parallel_requests": 8,
+  "preparation_seconds": 121.3,
+  "extraction_seconds": 3.2,
+  "wall_clock_seconds": 124.6,
+  "wall_clock_seconds_per_request": null,
+  "requests": {
+    "api_requests": 0,
+    "retries": 0,
+    "request_seconds_total": 0.0,
+    "cache_hits": 505,
+    "dry_run_requests": 0,
+    "per_key": {
+      "key 1": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      },
+      "key 2": {
+        "requests": 0,
+        "rejected": null,
+        "remaining_quota": {},
+        "rate_limits": {}
+      }
+    },
+    "average_request_seconds": null
+  },
+  "verbatim_check": {
+    "all_fields": {
+      "checked": 2718,
+      "kept": 1343,
+      "dropped": {
+        "C1": 35,
+        "C2": 6,
+        "C3": 226,
+        "C4": 188,
+        "C5": 0,
+        "vote": 920
+      },
+      "dropped_share": {
+        "C1": 0.012877115526122149,
+        "C2": 0.002207505518763797,
+        "C3": 0.08314937454010302,
+        "C4": 0.06916850625459897,
+        "C5": 0.0,
+        "vote": 0.3384841795437822
+      }
+    },
+    "per_field": {
+      "biodiversity_level": {
+        "checked": 362,
+        "kept": 253,
+        "dropped": {
+          "C1": 14,
+          "C2": 0,
+          "C3": 19,
+          "C4": 24,
+          "C5": 0,
+          "vote": 52
+        },
+        "dropped_share": {
+          "C1": 0.03867403314917127,
+          "C2": 0.0,
+          "C3": 0.052486187845303865,
+          "C4": 0.06629834254143646,
+          "C5": 0.0,
+          "vote": 0.143646408839779
+        }
+      },
+      "biodiversity_variable": {
+        "checked": 555,
+        "kept": 287,
+        "dropped": {
+          "C1": 0,
+          "C2": 0,
+          "C3": 37,
+          "C4": 38,
+          "C5": 0,
+          "vote": 193
+        },
+        "dropped_share": {
+          "C1": 0.0,
+          "C2": 0.0,
+          "C3": 0.06666666666666667,
+          "C4": 0.06846846846846846,
+          "C5": 0.0,
+          "vote": 0.34774774774774775
+        }
+      },
+      "ecosystem_service": {
+        "checked": 188,
+        "kept": 80,
+        "dropped": {
+          "C1": 10,
+          "C2": 6,
+          "C3": 15,
+          "C4": 11,
+          "C5": 0,
+          "vote": 66
+        },
+        "dropped_share": {
+          "C1": 0.05319148936170213,
+          "C2": 0.031914893617021274,
+          "C3": 0.0797872340425532,
+          "C4": 0.05851063829787234,
+          "C5": 0.0,
+          "vote": 0.35106382978723405
+        }
+      },
+      "ecosystem_type": {
+        "checked": 337,
+        "kept": 208,
+        "dropped": {
+          "C1": 3,
+          "C2": 0,
+          "C3": 29,
+          "C4": 23,
+          "C5": 0,
+          "vote": 74
+        },
+        "dropped_share": {
+          "C1": 0.008902077151335312,
+          "C2": 0.0,
+          "C3": 0.08605341246290801,
+          "C4": 0.06824925816023739,
+          "C5": 0.0,
+          "vote": 0.2195845697329377
+        }
+      },
+      "habitat": {
+        "checked": 484,
+        "kept": 362,
+        "dropped": {
+          "C1": 5,
+          "C2": 0,
+          "C3": 46,
+          "C4": 40,
+          "C5": 0,
+          "vote": 31
+        },
+        "dropped_share": {
+          "C1": 0.010330578512396695,
+          "C2": 0.0,
+          "C3": 0.09504132231404959,
+          "C4": 0.08264462809917356,
+          "C5": 0.0,
+          "vote": 0.0640495867768595
+        }
+      },
+      "taxa": {
+        "checked": 792,
+        "kept": 153,
+        "dropped": {
+          "C1": 3,
+          "C2": 0,
+          "C3": 80,
+          "C4": 52,
+          "C5": 0,
+          "vote": 504
+        },
+        "dropped_share": {
+          "C1": 0.003787878787878788,
+          "C2": 0.0,
+          "C3": 0.10101010101010101,
+          "C4": 0.06565656565656566,
+          "C5": 0.0,
+          "vote": 0.6363636363636364
+        }
+      }
+    }
+  }
+}
