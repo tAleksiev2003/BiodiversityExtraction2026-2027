@@ -163,6 +163,28 @@ def dekernel_ocr(text: str) -> str:
     return res
 
 
+def strip_references_and_sample(text: str, max_chars: int, hmt_sampling: bool = False) -> str:
+    """Optionally strips trailing reference sections and applies Head+Mid+Tail sampling (40/35/25%)."""
+    if not hmt_sampling:
+        return text[:max_chars]
+    # Strip trailing References / Literaturverzeichnis / Bibliography if found past 55% of document
+    import re
+    cutoff_start = int(len(text) * 0.55)
+    m = re.search(
+        r"\n\s*(?:references|literatur(?:verzeichnis)?|bibliography|quellenverzeichnis|danksagung)\s*\n",
+        text[cutoff_start:],
+        flags=re.IGNORECASE,
+    )
+    body = text[: cutoff_start + m.start()] if m else text
+    if len(body) <= max_chars:
+        return body
+    h_n = int(max_chars * 0.40)
+    m_n = int(max_chars * 0.35)
+    t_n = max_chars - h_n - m_n
+    mid_start = max(h_n, (len(body) - m_n) // 2)
+    return body[:h_n] + "\n...\n" + body[mid_start : mid_start + m_n] + "\n...\n" + body[-t_n:]
+
+
 def load_routed_texts(
     data_root: Path,
     gold: dict[str, dict[str, Any]],
@@ -171,6 +193,7 @@ def load_routed_texts(
     max_chars: int,
     is_train: bool,
     quality_fallback: bool = False,
+    hmt_sampling: bool = False,
     min_content_chars: int = 1200,
     max_single_char_ratio: float = 0.12,
 ) -> tuple[list[str], dict[str, str]]:
@@ -179,6 +202,7 @@ def load_routed_texts(
     When `quality_fallback=True`, rejects cover-page-only / empty parser outputs (< `min_content_chars`)
     and OCR-kerning-corrupted outputs (`single_char_ratio > max_single_char_ratio`) in favor of cleaner
     fallback parsers (e.g. Marker OCR / full text), and applies `dekernel_ocr` if all candidates are spaced.
+    When `hmt_sampling=True`, strips trailing reference sections and samples Head (40%) + Mid (35%) + Tail (25%).
     """
     dir_list = TRAIN_DIRS[route] if is_train else DEV_FALLBACK_DIRS[route]
     texts: list[str] = []
@@ -196,11 +220,11 @@ def load_routed_texts(
                 continue
             src_name = Path(dir_spec).name
             if not quality_fallback:
-                found = (hit[:max_chars], src_name)
+                found = (strip_references_and_sample(hit, max_chars, hmt_sampling), src_name)
                 break
             scr = single_char_ratio(hit)
             if len(hit) >= min_content_chars and scr <= max_single_char_ratio:
-                found = (hit[:max_chars], src_name)
+                found = (strip_references_and_sample(hit, max_chars, hmt_sampling), src_name)
                 break
             candidates.append((hit, src_name, scr))
         if found is None and candidates:
@@ -210,7 +234,7 @@ def load_routed_texts(
             if best_scr > max_single_char_ratio:
                 best_hit = dekernel_ocr(best_hit)
                 best_src = f"{best_src}+dekernel"
-            found = (best_hit[:max_chars], best_src)
+            found = (strip_references_and_sample(best_hit, max_chars, hmt_sampling), best_src)
         if found is None:
             abstract = str(rec.get("bibtex_abstractNote") or "").strip()
             texts.append((header + abstract)[:max_chars])
@@ -639,6 +663,8 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--quality-fallback", action="store_true", help="Enable OCR kerning/empty-text fallback to Marker/full-text.")
+    parser.add_argument("--hmt-sampling", action="store_true", help="Strip trailing reference section and use Head(40%)+Mid(35%)+Tail(25%) sampling.")
+    parser.add_argument("--train-gold-path", default=None, help="Optional custom train JSONL (e.g., Train-908 Gold U Silver); strictly verified zero Dev overlap.")
     parser.add_argument("--data-root", default="data/habitat_bundle")
     parser.add_argument("--out-root", default="out/c1_encoders")
     parser.add_argument("--model-id", default=None)
@@ -663,20 +689,24 @@ def main() -> None:
         flush=True,
     )
 
-    train_gold = load_jsonl(data_root / "gold" / "train.jsonl")
+    train_gold_path = Path(args.train_gold_path).expanduser() if args.train_gold_path else (data_root / "gold" / "train.jsonl")
+    train_gold = load_jsonl(train_gold_path)
     dev_gold = load_jsonl(data_root / "gold" / "dev.jsonl")
     dev_new_path = data_root / "gold" / "dev_new.jsonl"
     dev_new_gold = load_jsonl(dev_new_path) if dev_new_path.exists() else None
     dev_ids = [l.strip() for l in (data_root / "gold" / "dev_100_ids.txt").read_text(encoding="utf-8").splitlines() if l.strip()]
     train_ids = sorted(train_gold.keys())
+    assert not (set(train_ids) & set(dev_ids)), "ZERO-LEAKAGE VIOLATION: train_ids overlaps dev_ids!"
 
     labels, term_to_cat = extract_field_labels(train_gold, args.field, min_support=args.min_support)
     Y_train = paper_label_matrix(train_gold, train_ids, args.field, labels)
     train_texts, train_sources = load_routed_texts(
-        data_root, train_gold, train_ids, args.route, args.max_chars, is_train=True, quality_fallback=args.quality_fallback
+        data_root, train_gold, train_ids, args.route, args.max_chars, is_train=True,
+        quality_fallback=args.quality_fallback, hmt_sampling=args.hmt_sampling,
     )
     dev_texts, dev_sources = load_routed_texts(
-        data_root, dev_gold, dev_ids, args.route, args.max_chars, is_train=False, quality_fallback=args.quality_fallback
+        data_root, dev_gold, dev_ids, args.route, args.max_chars, is_train=False,
+        quality_fallback=args.quality_fallback, hmt_sampling=args.hmt_sampling,
     )
     print(f"[{model_id}] labels={len(labels)} | train={len(train_ids)} (pos sum={int(Y_train.sum())}) | dev={len(dev_ids)}", flush=True)
 
