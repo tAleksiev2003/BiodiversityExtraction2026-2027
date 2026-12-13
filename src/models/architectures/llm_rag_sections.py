@@ -228,6 +228,7 @@ def build_rag_user_prompt(
     self_check_reasoning: bool = False,
     per_label_quotes: bool = False,
     eco_category_map_str: str = "",
+    level_systematics_v2: bool = False,
 ) -> str:
     """Builds a compact, RAG-anchored user prompt with filtered sections and few-shot gold."""
     title = str(rec.get("bibtex_title") or "").strip()
@@ -314,6 +315,17 @@ def build_rag_user_prompt(
             "]}"
         )
 
+    lvl_sys_note = ""
+    if level_systematics_v2:
+        lvl_sys_note = (
+            "\n\nBIODIVERSITY_LEVEL SYSTEMATICS:\n"
+            "- Only output `biodiversity_level` values directly studied or evaluated as a level of biodiversity:\n"
+            "  * `Arten` (species level): species richness, species composition, species abundance, indicator/red-list species.\n"
+            "  * `Ökosysteme` (ecosystem level): habitat/biotope types, landscape/ecosystem structure, ecosystem functioning/restoration.\n"
+            "  * `Gene` (genetic level): genetic diversity, DNA/alleles/haplotypes, population genetics.\n"
+            "- A paper can legitimately study BOTH `Arten` and `Ökosysteme` when it analyzes species communities AND habitat/ecosystem structure.\n"
+        )
+
     return (
         f"SIMILAR ANNOTATED EXAMPLES (follow their exact label conventions & sparsity; NEVER copy taxa from examples):\n"
         f"{examples_str}\n\n"
@@ -323,7 +335,7 @@ def build_rag_user_prompt(
         f"Title: {title}\n\n"
         f"{doc_text}\n\n"
         f"{task_instruction}"
-        f"{reasoning_note}{evidence_note}{output_note}"
+        f"{lvl_sys_note}{reasoning_note}{evidence_note}{output_note}"
     )
 
 
@@ -2539,7 +2551,7 @@ def main() -> None:
                     part_secs,
                     few_shots,
                     field_spec,
-                    max_total_chars=args.budget_chars,
+                    max_total_chars=effective_budget,
                     role_budget=args.role_budget,
                     evidence_gates=args.evidence_gates,
                     full_text=(args.full_text or args.raw_fulltext),
@@ -2548,6 +2560,7 @@ def main() -> None:
                     self_check_reasoning=args.self_check_reasoning,
                     per_label_quotes=args.per_label_quotes,
                     eco_category_map_str=eco_category_map_str,
+                    level_systematics_v2=args.level_systematics_v2,
                 )
             raw_out = client.chat(system_prompt, user_prompt)
             parsed = extract_json_block(raw_out) or {}
