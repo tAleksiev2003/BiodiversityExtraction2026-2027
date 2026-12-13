@@ -237,6 +237,8 @@ def extract_field_labels(
             vals = {str(t.get("species_group")).strip() for t in (rec.get("taxa") or []) if isinstance(t, dict) and t.get("species_group")}
         elif field == "biodiversity_level":
             vals = {str(v).strip() for v in (rec.get("biodiversity_level") or []) if str(v).strip()}
+        elif field == "biodiversity_variable":
+            vals = {str(v).strip() for v in (rec.get("biodiversity_variable") or []) if str(v).strip()}
         elif field == "ecosystem_type":
             vals = set()
             for e in rec.get("ecosystem_type") or []:
@@ -281,6 +283,8 @@ def record_label_set(rec: dict[str, Any], field: str) -> set[str]:
         return {str(t.get("species_group")).strip() for t in (rec.get("taxa") or []) if isinstance(t, dict) and t.get("species_group")}
     if field == "biodiversity_level":
         return {str(v).strip() for v in (rec.get("biodiversity_level") or []) if str(v).strip()}
+    if field == "biodiversity_variable":
+        return {str(v).strip() for v in (rec.get("biodiversity_variable") or []) if str(v).strip()}
     if field == "ecosystem_type":
         vals: set[str] = set()
         for e in rec.get("ecosystem_type") or []:
@@ -535,6 +539,8 @@ def decode_predictions(
             ]
         elif field == "biodiversity_level":
             rec["biodiversity_level"] = active
+        elif field == "biodiversity_variable":
+            rec["biodiversity_variable"] = active
         elif field == "ecosystem_type":
             cats = {x[len("CAT::") :] for x in active if x.startswith("CAT::")}
             terms = [x[len("TERM::") :] for x in active if x.startswith("TERM::")]
@@ -565,15 +571,74 @@ def decode_predictions(
     return records
 
 
+class _GpuPowerMonitor:
+    """Lightweight background nvidia-smi power monitor for compute & CO2eq logging."""
+
+    def __init__(self, interval_s: float = 5.0) -> None:
+        self.interval_s = interval_s
+        self.samples_w: list[float] = []
+        self._stop = False
+        self._thread = None
+        cvd = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0].strip()
+        self.gpu_idx = cvd if cvd.isdigit() else "0"
+
+    def _poll(self) -> None:
+        import subprocess
+        while not self._stop:
+            try:
+                out = subprocess.check_output(
+                    ["nvidia-smi", f"--id={self.gpu_idx}", "--query-gpu=power.draw", "--format=csv,noheader,nounits"],
+                    stderr=subprocess.DEVNULL,
+                    timeout=3,
+                ).decode("utf-8").strip()
+                val = float(out.splitlines()[0].strip())
+                if val > 0:
+                    self.samples_w.append(val)
+            except Exception:
+                pass
+            for _ in range(int(self.interval_s * 5)):
+                if self._stop:
+                    break
+                time.sleep(0.2)
+
+    def start(self) -> None:
+        import threading
+        self._thread = threading.Thread(target=self._poll, daemon=True)
+        self._thread.start()
+
+    def stop(self, runtime_seconds: float, fallback_watts: float = 250.0) -> dict[str, Any]:
+        self._stop = True
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+        avg_w = float(np.mean(self.samples_w)) if self.samples_w else fallback_watts
+        peak_w = float(np.max(self.samples_w)) if self.samples_w else fallback_watts
+        gpu_kwh = (avg_w * runtime_seconds) / 3_600_000.0
+        # German electricity grid intensity (UBA 2024): ~380 g CO2eq/kWh
+        co2_g_de = gpu_kwh * 380.0
+        return {
+            "gpu_power_samples": len(self.samples_w),
+            "avg_power_watts": round(avg_w, 2),
+            "peak_power_watts": round(peak_w, 2),
+            "gpu_energy_kwh": round(gpu_kwh, 6),
+            "est_co2_grams_de": round(co2_g_de, 3),
+            "grid_intensity_g_per_kwh": 380.0,
+        }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fine-tune window-level e5-base detector for one C1 field.")
-    parser.add_argument("--field", choices=["habitat", "species_group", "ecosystem_type", "biodiversity_level", "ecosystem_service"], required=True)
+    parser = argparse.ArgumentParser(description="Fine-tune window-level encoder detector for one C1/C2b field.")
+    parser.add_argument(
+        "--field",
+        choices=["habitat", "species_group", "ecosystem_type", "biodiversity_level", "ecosystem_service", "biodiversity_variable"],
+        required=True,
+    )
     parser.add_argument("--route", choices=["firstpages", "grobid"], default="grobid")
     parser.add_argument("--max-chars", type=int, default=12000)
     parser.add_argument("--min-support", type=int, default=5)
     parser.add_argument("--backbone", default="intfloat/multilingual-e5-base")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--quality-fallback", action="store_true", help="Enable OCR kerning/empty-text fallback to Marker/full-text.")
     parser.add_argument("--data-root", default="data/habitat_bundle")
     parser.add_argument("--out-root", default="out/c1_encoders")
     parser.add_argument("--model-id", default=None)
@@ -588,18 +653,31 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     t_start = time.time()
+    power_mon = _GpuPowerMonitor(interval_s=5.0)
+    if torch.cuda.is_available():
+        power_mon.start()
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
-    print(f"[{model_id}] torch {torch.__version__} | GPU={gpu_name} | field={args.field} | route={args.route} | max_chars={args.max_chars}", flush=True)
+    print(
+        f"[{model_id}] torch {torch.__version__} | GPU={gpu_name} | field={args.field} | route={args.route} | "
+        f"max_chars={args.max_chars} | qfallback={args.quality_fallback}",
+        flush=True,
+    )
 
     train_gold = load_jsonl(data_root / "gold" / "train.jsonl")
     dev_gold = load_jsonl(data_root / "gold" / "dev.jsonl")
+    dev_new_path = data_root / "gold" / "dev_new.jsonl"
+    dev_new_gold = load_jsonl(dev_new_path) if dev_new_path.exists() else None
     dev_ids = [l.strip() for l in (data_root / "gold" / "dev_100_ids.txt").read_text(encoding="utf-8").splitlines() if l.strip()]
     train_ids = sorted(train_gold.keys())
 
     labels, term_to_cat = extract_field_labels(train_gold, args.field, min_support=args.min_support)
     Y_train = paper_label_matrix(train_gold, train_ids, args.field, labels)
-    train_texts, _ = load_routed_texts(data_root, train_gold, train_ids, args.route, args.max_chars, is_train=True)
-    dev_texts, dev_sources = load_routed_texts(data_root, dev_gold, dev_ids, args.route, args.max_chars, is_train=False)
+    train_texts, train_sources = load_routed_texts(
+        data_root, train_gold, train_ids, args.route, args.max_chars, is_train=True, quality_fallback=args.quality_fallback
+    )
+    dev_texts, dev_sources = load_routed_texts(
+        data_root, dev_gold, dev_ids, args.route, args.max_chars, is_train=False, quality_fallback=args.quality_fallback
+    )
     print(f"[{model_id}] labels={len(labels)} | train={len(train_ids)} (pos sum={int(Y_train.sum())}) | dev={len(dev_ids)}", flush=True)
 
     try:
@@ -656,12 +734,15 @@ def main() -> None:
     print(f"[{model_id}] OOF thresholds computed ({len(thresholds)} labels)", flush=True)
 
     # Final model trained on all 908 train papers
-    t0 = time.time()
+    t0_final = time.time()
     print(f"[{model_id}] training final model on all {len(train_ids)} train papers", flush=True)
     model, _ = train_one_model(args.backbone, tokenizer, train_texts, Y_train, epochs=args.epochs, batch_size=args.batch_size)
-    print(f"[{model_id}] final model done in {time.time() - t0:.1f}s", flush=True)
+    final_train_s = round(time.time() - t0_final, 1)
+    print(f"[{model_id}] final model done in {final_train_s:.1f}s", flush=True)
     prefix = E5_PASSAGE_PREFIX if "e5" in args.backbone.lower() else ""
+    t0_inf = time.time()
     dev_scores = predict_paper_probs(model, tokenizer, dev_texts, len(labels), args.batch_size, prefix=prefix)
+    dev_inf_s = round(time.time() - t0_inf, 2)
 
     preds_def = decode_predictions(args.field, dev_ids, dev_scores, labels, thresholds, term_to_cat)
     preds_pt = decode_predictions(args.field, dev_ids, dev_scores, labels, tuned_thresholds, term_to_cat)
@@ -671,10 +752,32 @@ def main() -> None:
 
     res_def = evaluate_predictions(dev_gold, preds_def, filter_ids=set(dev_ids))
     res_pt = evaluate_predictions(dev_gold, preds_pt, filter_ids=set(dev_ids))
-    report_def = format_report(f"{model_id} (default OOF thresholds)", res_def)
-    report_pt = format_report(f"{model_id} (ptuned +0.05)", res_pt)
+    report_def = format_report(f"{model_id} [v1_old] (default OOF thresholds)", res_def)
+    report_pt = format_report(f"{model_id} [v1_old] (ptuned +0.05)", res_pt)
     print(report_def, flush=True)
     print(report_pt, flush=True)
+
+    if dev_new_gold is not None:
+        res_new_def = evaluate_predictions(dev_new_gold, preds_def, filter_ids=set(dev_ids))
+        res_new_pt = evaluate_predictions(dev_new_gold, preds_pt, filter_ids=set(dev_ids))
+        rep_new_def = format_report(f"{model_id} [v2_new] (default OOF thresholds)", res_new_def)
+        rep_new_pt = format_report(f"{model_id} [v2_new] (ptuned +0.05)", res_new_pt)
+        print(rep_new_def, flush=True)
+        print(rep_new_pt, flush=True)
+        (out_dir / f"{model_id}_dev_new_report.txt").write_text(rep_new_def + "\n" + rep_new_pt, encoding="utf-8")
+        (out_dir / f"{model_id}_dev_new_metrics.json").write_text(
+            json.dumps(
+                {
+                    "model_id": model_id,
+                    "field": args.field,
+                    "default": res_new_def,
+                    "ptuned": res_new_pt,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ) + "\n",
+            encoding="utf-8",
+        )
 
     (out_dir / f"{model_id}_report.txt").write_text(report_def + "\n" + report_pt, encoding="utf-8")
     for suffix, preds_obj, res_obj, thrs in (
@@ -701,36 +804,70 @@ def main() -> None:
         thresholds=np.array(thresholds, dtype=np.float32),
         dev_ids=np.array(dev_ids, dtype=object),
     )
+
+    total_runtime_s = round(time.time() - t_start, 1)
+    energy_info = power_mon.stop(total_runtime_s) if torch.cuda.is_available() else {}
+    param_count = int(sum(p.numel() for p in model.parameters()))
+    run_info = {
+        "model_id": model_id,
+        "field": args.field,
+        "backbone": args.backbone,
+        "param_count": param_count,
+        "route": args.route,
+        "quality_fallback": args.quality_fallback,
+        "max_chars": args.max_chars,
+        "epochs": args.epochs,
+        "batch_size": args.batch_size,
+        "num_labels": len(labels),
+        "labels": labels,
+        "term_to_cat": term_to_cat,
+        "seed": SEED,
+        "runtime_seconds": total_runtime_s,
+        "final_model_train_seconds": final_train_s,
+        "dev100_inference_seconds": dev_inf_s,
+        "gpu": gpu_name,
+        "host": platform.node(),
+        "energy": energy_info,
+        "train_sources_summary": dict(Counter(train_sources.values())),
+        "dev_sources_summary": dict(Counter(dev_sources.values())),
+    }
     (out_dir / f"{model_id}_run_info.json").write_text(
-        json.dumps(
-            {
-                "model_id": model_id,
-                "field": args.field,
-                "backbone": args.backbone,
-                "route": args.route,
-                "max_chars": args.max_chars,
-                "epochs": args.epochs,
-                "batch_size": args.batch_size,
-                "num_labels": len(labels),
-                "labels": labels,
-                "term_to_cat": term_to_cat,
-                "seed": SEED,
-                "runtime_seconds": round(time.time() - t_start, 1),
-                "gpu": gpu_name,
-                "host": platform.node(),
-                "dev_sources_summary": dict(Counter(dev_sources.values())),
-            },
-            ensure_ascii=False,
-            indent=2,
-        ) + "\n",
+        json.dumps(run_info, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    # Append compute & carbon entry to shared out_root log for Teodor's carbon report
+    carbon_log = Path(args.out_root).expanduser() / "compute_carbon_log.jsonl"
+    with open(carbon_log, "a", encoding="utf-8") as cf:
+        cf.write(
+            json.dumps(
+                {
+                    "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    "model_id": model_id,
+                    "field": args.field,
+                    "backbone": args.backbone,
+                    "param_count": param_count,
+                    "quality_fallback": args.quality_fallback,
+                    "epochs": args.epochs,
+                    "total_runtime_s": total_runtime_s,
+                    "final_train_s": final_train_s,
+                    "dev100_inf_s": dev_inf_s,
+                    "gpu": gpu_name,
+                    "host": platform.node(),
+                    **energy_info,
+                },
+                ensure_ascii=False,
+            ) + "\n"
+        )
 
     model_dir = out_dir / "model"
     model.backbone.save_pretrained(model_dir)
     tokenizer.save_pretrained(model_dir)
     torch.save({"state_dict": model.state_dict(), "labels": labels, "term_to_cat": term_to_cat}, model_dir / "full_model_state.pt")
-    print(f"[{model_id}] DONE in {time.time() - t_start:.1f}s -> {out_dir}", flush=True)
+    print(
+        f"[{model_id}] DONE in {total_runtime_s:.1f}s | params={param_count/1e6:.1f}M | "
+        f"energy={energy_info.get('gpu_energy_kwh', 0):.5f} kWh (~{energy_info.get('est_co2_grams_de', 0):.2f} g CO2eq) -> {out_dir}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

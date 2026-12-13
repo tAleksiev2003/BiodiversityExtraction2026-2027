@@ -42,3 +42,34 @@
    - `DS-4.1 ∪ hab_v3d` hits **`habitat = 0.750`** (highest of all systems on `dev_new`!).
 3. **Why Old Encoders Lagged on `eco_type` (and How to Fix):** Our 16 encoders were calibrated on the *old* sparse Train-908 (`50%` empty `eco`, `0.53` terms/paper). On `dev_new` (`2.40` terms/paper), they under-fire. Either retrain/re-threshold them on the new denser Train set OR keep the LLM (`0.641/0.441`) for `eco_type` until new Train labels arrive!
 4. **Already Beating Minh F on BOTH Metrics on `dev_merged`:** Without a single new API call, `DS-4.1 + lvlsys2 (NO ectl)` leads C1 (`0.5841` vs `0.5603`, **`+2.38`**) and `Phase-9 DS + Qwen Svc` leads C1+C2b (`0.5144` vs `0.4886`, **`+2.58`**)!
+
+---
+
+## 4. Wave 1A & 1B: 160-Run Re-Scoring Bombshell & Zero-Call `v2_new` Assembly
+
+Re-scoring all 160 historical runs on `dev_new.jsonl` uncovered a massive paradigm shift: **recall-oriented runs that had previously been rejected on old sparse Dev-100 jumped to `+11` to `+12` C1 points above Minh F (`0.5603`)!** Why? The `v4` prompt's `R4` anchors (`usually 1 habitat`, `ecosystem_type ~50%, usually <=1 pair`) were tuned for old sparse DB conventions, whereas `--full-text --focus-prompt --evidence-gates --clean-taxa` and `--habitat-appendix` have no artificial sparsity cap.
+
+| Run / Wave 1 Assembly (`outputs/v2_new/`) | `dev_new` C1 | `dev_merged` C1+C2b | `hab` | `lvl` | `eco` (Cat/Term) | `spg` | Notes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **Wave 1B (2-Provider): `DS full_focus ∪ habapp` + Qwen Svc** | **0.6791** | **0.5451** | **0.865** | 0.614 | **0.753 / 0.583** | 0.581 | **+11.88 C1 / +5.65 C1+C2b over Minh F (`0.5603 / 0.4886`)!** (0 new calls) |
+| **Wave 1B (Single-Prov DS): `DS full_focus ∪ habapp` + OOF Svc Gate** | **0.6763** | 0.5027 | 0.851 | 0.614 | **0.753 / 0.583** | 0.581 | **+11.60 C1 over Minh F** — pure DeepSeek-4.1 + 0-call OOF service gate. |
+| **Single Run: `DS full_focus_ev_ctaxa`** (previously rejected!) | **0.6704** | 0.4793 | 0.822 | 0.614 | **0.753 / 0.583** | 0.581 | Single 1-call DeepSeek-4.1 run (`--full-text --focus-prompt --evidence-gates --clean-taxa`)! |
+| **Single Run: `Qwen-27B autoparser_full_focus`** (Open-Weights!) | **0.6473** | — | 0.808 | 0.586 | 0.728 / 0.549 | 0.565 | Open-weights `Qwen-27B` beats Minh F (`0.5603`) by **`+8.70` C1**! |
+| Wave 1A (2-Provider): `DS lvlsys2` + `hab_v3d` + `lvl_union` + Qwen Svc | 0.6144 | 0.5438 | 0.752 | 0.625 | 0.641 / 0.441 | 0.613 | First zero-call `v2_new` assembly (prior to 160-run re-score). |
+| Milestone P1: Minh F (DS-4.1 + `ectl`) | 0.5603 | 0.4886 | 0.702 | 0.662 | 0.470 / 0.307 | 0.661 | Reference baseline on `dev_new` / `dev_merged`. |
+
+### Best Single Existing Run per Field on `dev_new.jsonl`
+- `habitat`: **`0.8508`** (`habapp` single run; **`0.865`** with `full_focus ∪ habapp`!)
+- `biodiversity_level`: **`0.6667`** (`llm_parallel_chunks`)
+- `ecosystem_type.category`: **`0.7973`** (`llm_parallel_chunks`)
+- `ecosystem_type.term`: **`0.5829`** (`full_focus_ev_ctaxa`)
+- `taxa.species_group`: **`0.6859`** (`hu-reasoning_docling_full_ctaxa_v4`)
+
+---
+
+## 5. Wave 3A: 100% Local Small-Model Taxa Discovery (`GLiNER-small`, 166M)
+
+- **Script:** `scripts/local_gliner_taxa_scanner.py` (`urchade/gliner_small-v2.1`, 166M, Mac MPS, **67.9 s total for 100 papers**, 0 cloud API calls, 0 fine-tuning).
+- **Results on Dev-100:**
+  - `taxa.scientific_name` F1 = **`0.2305`** (`37` TP) — **beats our 8B Llama Taxa Specialist (`0.205`)** with zero LLM calls!
+  - `taxa.species_group` Precision = **`0.893`** (`25` TP, only `3` FP) — high-precision local union signal.
