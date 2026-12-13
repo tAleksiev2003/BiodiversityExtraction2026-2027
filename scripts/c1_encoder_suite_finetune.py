@@ -890,7 +890,9 @@ def main() -> None:
         )
 
     model_dir = out_dir / "model"
-    model.backbone.save_pretrained(model_dir)
+    # Save config + tokenizer + complete full_model_state.pt (skip duplicate model.safetensors; saves ~50% disk/cloud)
+    model_dir.mkdir(parents=True, exist_ok=True)
+    model.backbone.config.save_pretrained(model_dir)
     tokenizer.save_pretrained(model_dir)
     torch.save({"state_dict": model.state_dict(), "labels": labels, "term_to_cat": term_to_cat}, model_dir / "full_model_state.pt")
     print(

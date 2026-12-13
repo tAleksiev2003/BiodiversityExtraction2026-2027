@@ -1,18 +1,19 @@
-# Compute & Carbon Log — Small Transformer Encoder Suite (`v2_new_encoders`)
+# Compute & Carbon Log — Small Transformer Encoder Suite (`v2_new_encoders`, 20 Models)
 
 > **Measurement Methodology:** Every training run sampled live GPU power draw via `nvidia-smi --query-gpu=power.draw` every 5 seconds on `gruenau9` (`NVIDIA A100 80GB PCIe`).
 > Energy is computed as `kWh = (avg_power_watts * runtime_seconds) / 3,600,000`, and German electricity grid intensity uses **380 g CO₂eq/kWh** (UBA 2024).
 > Training costs are reported **separately** from per-paper inference costs following Green AI / CodeCarbon standards: `E_total(N) = E_train + N * e_inf`.
+> **Weight Storage Note (TU Cloud `NLP-Weights/v2_new/`):** Redundant backbone-only `model.safetensors` files are omitted; each model stores `model/full_model_state.pt` (complete backbone + head `state_dict` + label map) + `config.json` + tokenizer (~50% smaller, 100% offline-loadable via `scripts/predict_c1_encoders.py`).
 
 ---
 
-## 1. Executive Totals (All 14 New Small Models, `--quality-fallback`, 5 Epochs)
+## 1. Executive Totals (All 20 New Small Models, `--quality-fallback`, 5 Epochs)
 
 | Cost Category | Total Time | GPU Energy (kWh) | Est. CO₂eq (DE, 380 g/kWh) | Amortizes? |
 |---|---:|---:|---:|---|
-| **One-Time Development (5-Fold CV + Final = 84 models)** | 3.85 h (13848 s) | **1.0746 kWh** | **408.3 g CO₂eq** | One-time R&D cost (~2.4 km driving) |
-| **One-Time Production Re-Training (1× Final = 14 models)** | 43.7 min (2624 s) | **0.2037 kWh** | **77.4 g CO₂eq** | One-time deployment cost (~0.4 km driving) |
-| **Ongoing Inference (All 14 Models on Dev-100)** | **35.6 s** (0.36 s/paper) | **0.00276 kWh** | **1.05 g CO₂eq** | Scales linearly (`~0.0105 g / paper`, €0 API) |
+| **One-Time Development (5-Fold CV + Final = 120 models)** | 5.74 h (20651 s) | **1.5956 kWh** | **606.3 g CO₂eq** | One-time R&D cost |
+| **One-Time Production Re-Training (1× Final = 20 models)** | 65.4 min (3925 s) | **0.3034 kWh** | **115.3 g CO₂eq** | One-time deployment cost |
+| **Ongoing Inference (All 20 Models on Dev-100)** | **56.2 s** (0.56 s/paper) | **0.00434 kWh** | **1.65 g CO₂eq** | Scales linearly (`~0.0165 g / paper`, €0 API) |
 | **Local `GLiNER-small` (166M, Mac MPS, 0 training)** | **67.9 s** (Dev-100) | ~0.0005 kWh | ~0.19 g CO₂eq | Zero training, €0 API |
 
 ---
@@ -35,3 +36,9 @@
 | `c1_species_group_gottbert_base_grobid_qf_5ep` | `species_group` | `uklfr/gottbert-base` | 126.0M | 1088.7 | 227.2 | 2.55 | 287 W | 0.0868 | 33.0 | 0.472 | 0.427 |
 | `c1_ecosystem_type_gbert_base_grobid_qf_5ep` | `ecosystem_type` | `deepset/gbert-base` | 109.9M | 1143.6 | 215.3 | 2.52 | 286 W | 0.0908 | 34.5 | 0.678/0.494 | 0.636/0.387 |
 | `c1_biodiversity_level_gottbert_base_grobid_qf_5ep` | `biodiversity_level` | `uklfr/gottbert-base` | 126.0M | 1117.3 | 210.7 | 2.59 | 282 W | 0.0874 | 33.2 | 0.425 | 0.437 |
+| `c1_habitat_gbert_base_grobid24k_qf_5ep` | `habitat` | `deepset/gbert-base` | 109.9M | 1108.6 | 207.6 | 3.36 | 279 W | 0.0860 | 32.7 | 0.770 | 0.746 |
+| `c1_habitat_scibert_grobid24k_qf_5ep` | `habitat` | `allenai/scibert_scivocab_uncased` | 109.9M | 1149.8 | 230.4 | 3.35 | 278 W | 0.0888 | 33.7 | 0.765 | 0.713 |
+| `c1_species_group_gbert_base_grobid24k_qf_5ep` | `species_group` | `deepset/gbert-base` | 109.9M | 1134.1 | 209.1 | 3.61 | 274 W | 0.0862 | 32.8 | 0.539 | 0.486 |
+| `c1_species_group_scibert_grobid24k_qf_5ep` | `species_group` | `allenai/scibert_scivocab_uncased` | 109.9M | 1151.8 | 211.3 | 3.61 | 273 W | 0.0875 | 33.2 | 0.556 | 0.505 |
+| `c1_ecosystem_type_gbert_base_grobid24k_qf_5ep` | `ecosystem_type` | `deepset/gbert-base` | 109.9M | 1089.8 | 207.1 | 3.17 | 276 W | 0.0835 | 31.7 | 0.684/0.514 | 0.590/0.329 |
+| `c1_ecosystem_type_scibert_grobid24k_qf_5ep` | `ecosystem_type` | `allenai/scibert_scivocab_uncased` | 109.9M | 1168.0 | 236.0 | 3.56 | 274 W | 0.0890 | 33.8 | 0.701/0.545 | 0.576/0.316 |
