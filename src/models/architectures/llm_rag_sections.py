@@ -319,11 +319,15 @@ def build_rag_user_prompt(
     if level_systematics_v2:
         lvl_sys_note = (
             "\n\nBIODIVERSITY_LEVEL SYSTEMATICS:\n"
-            "- Only output `biodiversity_level` values directly studied or evaluated as a level of biodiversity:\n"
-            "  * `Arten` (species level): species richness, species composition, species abundance, indicator/red-list species.\n"
-            "  * `Ökosysteme` (ecosystem level): habitat/biotope types, landscape/ecosystem structure, ecosystem functioning/restoration.\n"
-            "  * `Gene` (genetic level): genetic diversity, DNA/alleles/haplotypes, population genetics.\n"
-            "- A paper can legitimately study BOTH `Arten` and `Ökosysteme` when it analyzes species communities AND habitat/ecosystem structure.\n"
+            "- Only output allowed `biodiversity_level` values directly studied or evaluated:\n"
+            "  * `Artenvielfalt`: species richness, species numbers, Shannon/Simpson diversity, red-list species.\n"
+            "  * `Zusammensetzung der Artengemeinschaft`: species composition, community structure, turnover, beta-diversity.\n"
+            "  * `Habitatdiversität`: diversity/heterogeneity of habitats, biotopes, or landscapes.\n"
+            "  * `Strukturelle Diversität`: structural complexity (vegetation layers, deadwood, canopy structure).\n"
+            "  * `Funktionelle Diversität`: functional traits, functional groups, trophic guilds.\n"
+            "  * `Genetische Diversität`: genetic diversity, alleles, haplotypes, DNA/population genetics.\n"
+            "  * `Phylogenetische Diversität`: phylogenetic diversity, evolutionary distinctiveness.\n"
+            "- A paper can legitimately study MULTIPLE levels (e.g. `Artenvielfalt` AND `Zusammensetzung der Artengemeinschaft`).\n"
         )
 
     return (
