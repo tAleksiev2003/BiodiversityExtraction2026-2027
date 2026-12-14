@@ -56,7 +56,7 @@ from src.models.architectures.llm_zeroshot_guidelines import (
 
 class _MockRefinerClient:
     def chat(self, system_prompt: str, user_prompt: str) -> str:
-        return json.dumps({"ecosystem_type": [], "biodiversity_level": [{"value": "Arten", "quote": "mock quote text"}]})
+        return json.dumps({"ecosystem_type": [], "biodiversity_level": [{"value": "Artenvielfalt", "quote": "mock quote text"}]})
 
 # --------------------------------------------------------------------------------------
 # Text Loading: Quality-Fallback (GROBID -> Marker -> Full) + Ref-Stripping + 48k HMT
@@ -205,10 +205,14 @@ def build_refiner_prompt(
         f"{menu_block}\n\n"
         f"TASK 2 — BIODIVERSITY_LEVEL SYSTEMATICS (FULL DOCUMENT):\n"
         f"Allowed values: {json.dumps(allowed_levels, ensure_ascii=False)}\n"
-        f"- `Arten`: species richness, species composition, species abundance, indicator/red-list species, populations.\n"
-        f"- `Ökosysteme`: habitat/biotope types, landscape/ecosystem structure, ecosystem functioning/restoration, land-use systems.\n"
-        f"- `Gene`: genetic diversity, DNA/alleles/haplotypes, population genetics, molecular markers.\n"
-        f"- A document often legitimately studies BOTH `Arten` AND `Ökosysteme` when it analyzes species communities AND habitat/ecosystem structure.\n\n"
+        f"- `Artenvielfalt`: species richness, species numbers, Shannon/Simpson diversity, red-list/indicator species diversity.\n"
+        f"- `Zusammensetzung der Artengemeinschaft`: species composition, community structure, turnover, beta-diversity, ordination/assemblages.\n"
+        f"- `Habitatdiversität`: diversity/heterogeneity of habitats, biotopes, landscape/microhabitat diversity.\n"
+        f"- `Strukturelle Diversität`: structural complexity (vegetation layers, deadwood, canopy/vertical/horizontal structure).\n"
+        f"- `Funktionelle Diversität`: functional traits, functional groups, trophic guilds, functional diversity indices.\n"
+        f"- `Genetische Diversität`: genetic diversity, alleles, haplotypes, DNA/population genetics.\n"
+        f"- `Phylogenetische Diversität`: phylogenetic diversity, evolutionary distinctiveness.\n"
+        f"- A study often legitimately measures MULTIPLE levels (e.g. both `Artenvielfalt` AND `Zusammensetzung der Artengemeinschaft` or `Habitatdiversität`).\n\n"
         f"EVIDENCE REQUIREMENT:\n"
         f"Every selected item MUST carry a short verbatim `quote` (3-40 words copied from the document below).\n\n"
         f"TARGET DOCUMENT\n"
@@ -216,7 +220,7 @@ def build_refiner_prompt(
         f"{doc_text}\n\n"
         f"Return ONE JSON object only:\n"
         f'{{"ecosystem_type": [{{"category": "<from menu>", "term": "<exact term from menu>", "quote": "<3-40 words>"}}], '
-        f'"biodiversity_level": [{{"value": "<Arten|Ökosysteme|Gene>", "quote": "<3-40 words>"}}]}}'
+        f'"biodiversity_level": [{{"value": "<exact value from allowed list>", "quote": "<3-40 words>"}}]}}'
     )
 
 
