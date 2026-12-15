@@ -163,12 +163,33 @@ def dekernel_ocr(text: str) -> str:
     return res
 
 
+def extract_chapter_outline(text: str, max_outline_chars: int = 2400) -> str:
+    """Extracts compact chapter/section headings (TOC) for long documents (>60k chars, books/reports)."""
+    if len(text) < 60000:
+        return ""
+    headings: list[str] = []
+    seen: set[str] = set()
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or len(s) < 5 or len(s) > 110:
+            continue
+        if re.match(r"^(?:#{1,3}\s+\S|\d+(?:\.\d+){0,2}\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-\s,/()]{4,}|(?:chapter|kapitel|section|teil)\s+\d+)", s, flags=re.IGNORECASE):
+            norm = re.sub(r"\s+", " ", s)
+            if norm.lower() not in seen:
+                seen.add(norm.lower())
+                headings.append(norm)
+        if sum(len(h) + 1 for h in headings) >= max_outline_chars:
+            break
+    if len(headings) < 4:
+        return ""
+    return "[CHAPTER OUTLINE]\n" + "\n".join(headings[:50]) + "\n[/OUTLINE]\n"
+
+
 def strip_references_and_sample(text: str, max_chars: int, hmt_sampling: bool = False) -> str:
-    """Optionally strips trailing reference sections and applies Head+Mid+Tail sampling (40/35/25%)."""
+    """Optionally strips trailing reference sections, prepends chapter outline for books, and applies Head+Mid+Tail (40/35/25%)."""
     if not hmt_sampling:
         return text[:max_chars]
     # Strip trailing References / Literaturverzeichnis / Bibliography if found past 55% of document
-    import re
     cutoff_start = int(len(text) * 0.55)
     m = re.search(
         r"\n\s*(?:references|literatur(?:verzeichnis)?|bibliography|quellenverzeichnis|danksagung)\s*\n",
@@ -176,13 +197,15 @@ def strip_references_and_sample(text: str, max_chars: int, hmt_sampling: bool = 
         flags=re.IGNORECASE,
     )
     body = text[: cutoff_start + m.start()] if m else text
-    if len(body) <= max_chars:
-        return body
-    h_n = int(max_chars * 0.40)
-    m_n = int(max_chars * 0.35)
-    t_n = max_chars - h_n - m_n
+    outline = extract_chapter_outline(body)
+    budget = max(8000, max_chars - len(outline))
+    if len(body) <= budget:
+        return outline + body
+    h_n = int(budget * 0.40)
+    m_n = int(budget * 0.35)
+    t_n = budget - h_n - m_n
     mid_start = max(h_n, (len(body) - m_n) // 2)
-    return body[:h_n] + "\n...\n" + body[mid_start : mid_start + m_n] + "\n...\n" + body[-t_n:]
+    return outline + body[:h_n] + "\n...\n" + body[mid_start : mid_start + m_n] + "\n...\n" + body[-t_n:]
 
 
 def load_routed_texts(

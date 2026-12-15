@@ -76,6 +76,29 @@ def dekernel_ocr(text: str) -> str:
     return _SPACE_RUN_RE.sub(lambda m: m.group(0).replace(" ", ""), text)
 
 
+def extract_chapter_outline(text: str, max_outline_chars: int = 2800) -> str:
+    """Extracts compact chapter/section headings (TOC) for long documents (>60k chars, books/reports)."""
+    if len(text) < 60000:
+        return ""
+    headings: list[str] = []
+    seen: set[str] = set()
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or len(s) < 5 or len(s) > 110:
+            continue
+        # Match Markdown headings or numbered chapter/section titles (e.g. "1.2 Waldökosysteme", "Chapter 4 ...")
+        if re.match(r"^(?:#{1,3}\s+\S|\d+(?:\.\d+){0,2}\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-\s,/()]{4,}|(?:chapter|kapitel|section|teil)\s+\d+)", s, flags=re.IGNORECASE):
+            norm = re.sub(r"\s+", " ", s)
+            if norm.lower() not in seen:
+                seen.add(norm.lower())
+                headings.append(norm)
+        if sum(len(h) + 1 for h in headings) >= max_outline_chars:
+            break
+    if len(headings) < 4:
+        return ""
+    return "[DOCUMENT CHAPTER OUTLINE]\n" + "\n".join(headings[:60]) + "\n[/OUTLINE]\n\n"
+
+
 def strip_references_and_hmt(text: str, max_chars: int = 48000) -> str:
     cutoff_start = int(len(text) * 0.55)
     m = re.search(
@@ -84,13 +107,15 @@ def strip_references_and_hmt(text: str, max_chars: int = 48000) -> str:
         flags=re.IGNORECASE,
     )
     body = text[: cutoff_start + m.start()] if m else text
-    if len(body) <= max_chars:
-        return body
-    h_n = int(max_chars * 0.40)
-    m_n = int(max_chars * 0.35)
-    t_n = max_chars - h_n - m_n
+    outline = extract_chapter_outline(body)
+    budget = max(8000, max_chars - len(outline))
+    if len(body) <= budget:
+        return outline + body
+    h_n = int(budget * 0.40)
+    m_n = int(budget * 0.35)
+    t_n = budget - h_n - m_n
     mid_start = max(h_n, (len(body) - m_n) // 2)
-    return body[:h_n] + "\n...\n" + body[mid_start : mid_start + m_n] + "\n...\n" + body[-t_n:]
+    return outline + body[:h_n] + "\n...\n" + body[mid_start : mid_start + m_n] + "\n...\n" + body[-t_n:]
 
 
 def load_best_paper_text(data_root: Path, zid: str, split: str = "dev", max_chars: int = 48000) -> tuple[str, str]:
@@ -227,6 +252,7 @@ def build_refiner_prompt(
 def main() -> None:
     ap = argparse.ArgumentParser(description="Hierarchical ecosystem_type.term menu + full-text biodiversity_level refiner.")
     ap.add_argument("--base-preds", required=True, help="Stage-1 predictions JSONL to refine.")
+    ap.add_argument("--extra-ecocat-preds", default=None, help="Optional extra JSONL whose ecosystem_type.category values are unioned into the Stage-2 menu.")
     ap.add_argument("--provider", choices=list(PROVIDERS.keys()), default="saia")
     ap.add_argument("--model", default=None)
     ap.add_argument("--split", choices=["dev", "train"], default="dev")
@@ -245,6 +271,7 @@ def main() -> None:
     allowed_level_set = set(allowed_levels)
 
     base_preds = load_jsonl_by_id(Path(args.base_preds))
+    extra_ecocat = load_jsonl_by_id(Path(args.extra_ecocat_preds)) if args.extra_ecocat_preds else {}
     gold_meta = load_jsonl_by_id(data_root / f"gold/{'dev' if args.split == 'dev' else 'train'}.jsonl")
     ids = sorted(base_preds.keys())
     if args.limit > 0:
@@ -260,14 +287,11 @@ def main() -> None:
     else:
         cfg = PROVIDERS[args.provider]
         model_name = args.model or cfg["default_model"]
-        api_key = os.environ.get(cfg["key_env"], cfg.get("key_default", ""))
-        if not api_key:
-            raise RuntimeError(f"Missing env var {cfg['key_env']} for provider {args.provider}")
         client = OpenAICompatClient(
-            base_url=cfg["base_url"],
-            api_key=api_key,
+            provider=args.provider,
             model=model_name,
-            pin_sampling=bool(cfg.get("pin_sampling", False)),
+            temperature=0.0,
+            rpm=20,
         )
 
     t0 = time.time()
@@ -281,13 +305,18 @@ def main() -> None:
         title = str(meta.get("bibtex_title") or "").strip()
         doc_text, src = load_best_paper_text(data_root, zid, split=args.split, max_chars=args.max_chars)
 
-        active_cats = sorted(
-            {
-                str(e.get("category")).strip()
-                for e in (base_rec.get("ecosystem_type") or [])
-                if isinstance(e, dict) and e.get("category") and str(e.get("category")).strip() in cat_to_terms
-            }
-        )
+        active_cats_set = {
+            str(e.get("category")).strip()
+            for e in (base_rec.get("ecosystem_type") or [])
+            if isinstance(e, dict) and e.get("category") and str(e.get("category")).strip() in cat_to_terms
+        }
+        if zid in extra_ecocat:
+            for e in extra_ecocat[zid].get("ecosystem_type") or []:
+                if isinstance(e, dict) and e.get("category"):
+                    c = str(e.get("category")).strip()
+                    if c in cat_to_terms:
+                        active_cats_set.add(c)
+        active_cats = sorted(active_cats_set)
         prompt = build_refiner_prompt(title, doc_text, active_cats, cat_to_terms, allowed_levels)
         raw = client.chat(SYSTEM_PROMPT, prompt)
         parsed = extract_json_block(raw) or {}
