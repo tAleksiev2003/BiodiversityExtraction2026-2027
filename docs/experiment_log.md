@@ -889,3 +889,203 @@ stacker can act as a filter, and where the remaining room is).
   `--gold` and `--ids-file` (`ofat_report.py`, `level_rule_report.py`), so the same report runs on
   Train-300; the level report prints "n/a" for the audit split, which exists for Dev-100 only.
 - The baseline Train-300 lanes were re-armed with the new logging and the near-duplicate guard.
+
+### 2026-12-12 — CodaBench readout: Dev-100 was a bad proxy, and the Dev-selected post-processing costs test points
+
+Five uploads went up on 2026-12-12 01:20. Together with the older submissions the leaderboard now shows
+what Dev-100 could not: the translation is not a constant offset, it depends on how much of a pipeline
+was chosen on Dev.
+
+| upload | Dev C1 | CodaBench C1 | delta |
+|---|---:|---:|---:|
+| g10_0 plain DeepSeek LLM (no post-processing) | 0.6192 | **0.5841** | −0.035 |
+| g10_6 flagship ∪ Minh full-text | 0.6819 | 0.6150 | −0.067 |
+| g10_9 fusion + breadth gate + rank-aware names | 0.7090 | 0.5767 | −0.132 |
+| g10_1 phase-9 flagship composite | 0.7013 | 0.5605 | −0.141 |
+| g10_4 Qwen composite (open weights only) | 0.6738 | 0.5179 | −0.156 |
+| Dec 3 train-derived stack (`…_ectl_tgm_habv3dpt_r2d`, Dev 0.6503–0.6590) | ~0.65 | **0.6420** / 0.6372 (two uploads) | −0.01 … −0.02 |
+
+**Resolved (same night, from the course page and the ISIS forum): we were scoring against a different
+gold.** Our `data/gold/dev.jsonl` is the *old* reference: 900 papers, and for the 100 dev ids only 0.53
+ecosystem_type terms, 0.67 levels and 1.38 habitats per paper, 76 of 100 papers with an empty C1 field.
+The course re-annotated the 100 dev papers after the first release; the new `dev.jsonl` has about 2.4
+terms per paper and few empty fields, contains only the C1 fields, and it is what CodaBench scores the
+Practice phase against. The organizer (27 Nov): "the training and test labels will NOT be updated any
+time soon, so there will be a drop in performance on the test set". So two conventions are in play:
+
+| phase | papers | reference | consequence |
+|---|---|---|---|
+| Practice (current leaderboard) | dev-100 | **new, dense, C1 only** | sparse emitters lose recall; Group 9's 0.7291 is on this |
+| Test (final, 500 papers, 3 submissions) | test-500 | **old, sparse, like train** | what we tuned on; the announced "drop" applies to teams tuned on the new dev |
+
+The metric forensics below still holds as a fact (no local metric reproduced the board), but the
+reason is the reference version, not the metric and not row-order matching. The Practice board *is*
+scoring our dev-100 predictions; ids match, only the labels differ. The reversed-row diagnostic is
+therefore obsolete.
+
+**Proof with the official scorer (12 Dec, from the ISIS `TaskC_evaluation.zip`):** the official
+`evaluate.py` (categorical-only, `--task c1`) run against *our* old `dev.jsonl` reproduces our own numbers
+to four decimals — g10_0 0.6192, g10_1 0.7014, g10_9 0.7090, g10_4 0.6738, g10_6 0.6819. Same metric,
+same ids, same files that scored 0.5841 / 0.5605 / 0.5767 / 0.5179 / 0.6150 on CodaBench. The only
+variable left is the reference file. The README also states "prediction IDs must match reference IDs
+exactly; ordering is irrelevant", which retires the row-order theory.
+
+**Immediate consequences:**
+1. We need the new `dev.jsonl` locally (`data/gold/dev_new.jsonl`), then re-score all five uploads and
+   confirm that our evaluator reproduces the board. Until then every Dev number in this repository is
+   *old-convention*.
+2. The C2 columns on the Practice board are not meaningful yet: the reference has C1 fields only, and
+   the organizer said so. C2b there is the macro of `taxa.species_group` and `biodiversity_level` only.
+3. Recall-oriented behaviour gains on the Practice reference (dense labels) while it costs on the old
+   one. Our whole emission-volume analysis (level +36 % over-emission, etc.) was measured against the
+   *old* labels and must be recomputed against the new ones before any further tuning.
+4. Decide per phase: if the grade comes from the Test phase, the old-convention tuning is the right
+   one and the Practice board is a trap; if the Practice phase is graded, we must optimise for the
+   dense labels and accept the announced test drop.
+
+**Consequences for the plan**
+- Pending the diagnostic: no statement about our distance to Group 9 is possible. The 0.6420 upload
+  is only interpretable if it was scored the same way as the others.
+- Next uploads: the train-derived stack family in its variants (`lvlsys2` + stack with and without
+  R2d, the ecomenu variant, the `biknn` variant) plus one slot held. Nothing Dev-selected goes up.
+- The Train-300 arms keep their role and gain importance: they measure rules on the train side, which
+  is the side that transfers. Their pre-registered decision rule (positive on Train, C1 not lower,
+  no other field −>0.02) is now the only adoption path.
+- R2d is the one stack member that hurt on the Train holdout (−0.0069); a stack without it is
+  rebuilt offline (0 calls) and uploaded next.
+- The T4 "production CLI" recipe (`--mode shared_task`, Dev 0.6546–0.6590) is the same train-derived
+  family and stays the deployment path for the report.
+
+### 2026-12-12 — reference file obtained: the Practice board is exact, and it rewards recall
+
+The course's `train_dev_gold_labels.zip` contains `dev.jsonl` (100 papers) and `dev-900.jsonl` (900
+papers). Our repository's `dev.jsonl` is byte-identical to their **dev-900.jsonl** (md5 7da30c5eab), so
+everything we ever measured was old-convention. The current practice reference is the 100-paper
+`dev.jsonl`; it is now stored as `data/gold/dev_new.jsonl` (ids identical to `dev_100_ids.txt`).
+
+**The chain is closed.** The official `evaluate.py` (categorical-only, `--task c1`) on the five uploaded
+files against `dev_new.jsonl` reproduces the CodaBench board to four decimals:
+
+| upload | official scorer on dev_new | CodaBench |
+|---|---:|---:|
+| g10_0 plain LLM | 0.5841 | 0.5841 |
+| g10_1 composite | 0.5605 | 0.5605 |
+| g10_9 fusion+breadth | 0.5767 | 0.5767 |
+| g10_4 Qwen composite | 0.5179 | 0.5179 |
+| g10_6 ∪ Minh | 0.6150 | 0.6150 |
+
+**What the new reference contains.** Per paper: 1.90 habitats, 1.32 levels, 2.51 ecosystem terms,
+2.15 taxa (old dev-900: 1.38 / 0.67 / 0.53 / 2.31). Export defects: `habitat` is a bare string on 61
+papers, `biodiversity_level` on 23 (and null on 35); 9 ecosystem terms and 4 species groups are not in
+the enum ("Waldfreie Niedermoore und Sümpfe" truncated, "Gefäßplanzen", "Baktierien"). The evaluator
+coerces strings to single values, so the type bug does not change the scored sets; the invalid values
+lower the per-field ceiling to about 0.96 (terms) and 0.98 (species groups), not more.
+
+**Our systems are recall-limited on this reference.** Precision is high, recall is what costs:
+
+| upload | habitat | level | eco category | eco term | species group |
+|---|---|---|---|---|---|
+| g10_9 | 0.86 / 0.67 | 0.70 / 0.58 | 0.91 / 0.36 | 0.92 / 0.24 | 0.83 / 0.46 |
+| g10_6 | 0.85 / 0.67 | 0.64 / 0.72 | 0.92 / 0.41 | 0.90 / 0.26 | 0.82 / 0.58 |
+| g10_0 | 0.95 / 0.57 | 0.73 / 0.42 | 1.00 / 0.47 | 0.95 / 0.29 | 0.93 / 0.44 |
+
+(Precision / recall.) Group 9's 0.7291 on the same reference therefore comes from emitting far more
+labels than we do, not from better precision.
+
+**What that means.** The two phases pull in opposite directions. The Practice board over a dense
+reference rewards recall; the Test phase (500 papers, old sparse labels, "will NOT be updated") rewards
+precision, and the task description says only the test phase counts for the final leaderboard. Tuning
+for the visible board would therefore hurt the graded one — exactly the drop the organizer warned
+about. We keep the old-convention direction for the final submission and use the practice reference
+only as a free local sanity check (unlimited, since we can now score without uploading).
+
+**Can one submission be best on both references? No — measured.** The new reference is almost a
+superset of the old one (old-only values: habitat 9, level 6, category 0, term 2, species group 14;
+new-only values: 60 / 71 / 94 / 189 / 121). Feeding the *new* labels into the old reference and vice
+versa gives, per field F1: habitat 0.79, level 0.61, eco category 0.50, eco term 0.35, species group
+0.58 — identical in both directions because the arithmetic is symmetric. As prediction sets:
+intersection scores old 0.966 / new 0.578; union scores old 0.593 / new 0.984. So the two references
+reward opposite emission policies: dense output wins the Practice board, sparse output wins the
+Test-convention proxy. The extraction is shared, only the emission policy differs — which is why the
+work does not exclude itself: we can build a recall variant for the visible board and keep the
+precision variant for the graded Test phase (3 submissions there: conservative, middle, recall-heavy
+— the test board then also reveals which density the test gold has).
+
+### 2026-12-12 — every historical run re-scored on both references: the old zero-shot baseline nearly matches Group 9
+
+Since both references and the official scorer are now available, all 38 historical dev-100 prediction files
+were re-scored against the dense (practice) and the old reference (`/tmp` sweep, script re-runnable).
+
+| run | C1 dense (practice) | C1 old |
+|---|---:|---:|
+| **`llm_zeroshot_guidelines`** (DeepSeek, guidelines prompt, full text) | **0.7283** | 0.5143 |
+| `llm_zeroshot_guidelines_hu` (Qwen) | 0.6004 | 0.5754 |
+| `cross_architecture_ensemble` | 0.5884 | 0.5785 |
+| g10_9 (fusion + breadth) | 0.5767 | 0.7090 |
+| g10_6 (flagship ∪ Minh) | 0.6150 | 0.6819 |
+| ds41_phase9 flagship | 0.5605 | 0.7013 |
+| all other runs | ≤ 0.60 | ≤ 0.66 |
+
+Group 9's practice score is 0.7291, so a baseline we built in October is 0.0008 behind it on that board.
+The reason is visible in its recipe: it sends the **full PDF text** (pypdf, `dev_full`) with the official
+annotation guidelines and normalises values, instead of a 16k window + few-shots. On the dense
+reference, breadth wins; on the old reference the same breadth is fatal (0.5143).
+
+**Per-field source mixes (official scorer, dense reference):**
+
+| variant | C1 dense | habitat | level | category | term | species |
+|---|---:|---:|---:|---:|---:|---:|
+| zero-shot only | 0.7283 | 0.831 | 0.672 | 0.792 | 0.641 | 0.706 |
+| + eco from g10_9 | 0.7312 | 0.831 | 0.672 | 0.795 | 0.652 | 0.706 |
+| + eco + level from g10_9 | 0.7395 | 0.831 | 0.713 | 0.795 | 0.652 | 0.706 |
+| **+ eco + level + habitat from g10_9** | **0.7416** | 0.842 | 0.713 | 0.795 | 0.652 | 0.706 |
+| + species group instead of habitat | 0.7404 | 0.831 | 0.713 | 0.795 | 0.652 | 0.711 |
+| zero-shot ∪ Qwen zero-shot (all fields) | 0.7352 | 0.839 | 0.682 | 0.798 | 0.639 | 0.717 |
+
+The best mix is written as `outputs/codabench_submissions/g11_2_zs_recall_union.zip` (validated, 100
+records): **dense 0.7416, old 0.5296**. On the practice board it would be about 0.0125 above Group 9.
+Caveats: the mix was chosen among six options on the same 100 papers, so treat 0.7416 as an upper
+estimate of the achievable practice value (honest range 0.73–0.74); and the variant is a practice-only
+play — it loses 17 points on the old-convention reference.
+
+An earlier version of this analysis reported 0.7389 for a union built with a buggy pair rebuild; the
+pair-safe rebuild gives the numbers above. Lesson: always verify a constructed submission with the
+official scorer before claiming a value.
+
+### 2026-12-12 — PARKED until after Milestone 1 (focus on the M1 comparison)
+
+Explicitly parked on Lennard's instruction ("das andere stoppen, notieren für später"). Nothing below is
+started again before the 15 Dec presentation is done.
+
+1. **Practice-board recall mode** (candidate-verification second LLM pass) — measured levers: pool oracle
+   0.925, naive union 0.467, eco-term selector +0.008 C1, Latin-name map 0. Needs the second pass
+   (candidates + full-text windows, ~100 calls/variant, thresholds by 5-fold CV).
+2. **Two-annotation study** — both references + the official scorer exist now; the full 38-run / 227-run
+   two-column tables are in `/tmp` and `~/sft/ref_sweep.md`. Fold into the docs later.
+3. **Train-300 baseline + arms** (lvlsys3, lcompv3, nbst, flood) and the `g11_2_zs_recall_union.zip`
+   upload — running / queued on the server; results to be read after the milestone.
+4. **Phase 7/8 assembly scripts rebuild** (only outputs exist).
+5. **Learned "LLM or stacker" gate**, **parser/Marker 2.2.0 upgrade test** (expected ≤1 C1 point),
+   **Train audit** (clean/flagged split for train papers), **extra-dev validation on the 98 OA PDFs**.
+6. Night-run readout (R21 summaries, R15/R16 after their one-day slip) — read, log, do not act before M1.
+
+---
+
+## Distilled 908-Train Encoder Suite + 100% Local Ensemble (2026-12-17)
+
+**Setup.** Silver distillation completed to the full train split: 673 HU-Qwen-27B silver labels + 235 SAIA `deepseek-v4.1-flash-1017` silver labels = **908/908** Train papers (`data/gold/train_908_silver_union_full.jsonl`, asserted 0 Dev overlap). 16 distilled encoders (`4 backbones x 4 C1 fields`, `48k HMT + TOC`, 5 epochs) retrained on `gruenau9` as suite `d908` (`outputs/v2_distilled908_encoders/`, 3 parallel A100 lanes, 5.62 h / 1.46 kWh / 554.9 g CO2eq).
+
+**Ensemble (official recipe, `scripts/build_distilled_local_ensemble.py`, genus mapper on, 0 API calls).**
+
+| Suite | `v2_new` C1 | `v1_old` C1 | hab | lvl | eco cat/term | spg | Delta vs d1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| d1 (673, `v2_distilled_encoders`) | 0.6283 | 0.5124 | .764 | .557 | .755/.473 | .592 | ref |
+| **d908 (908, `v2_distilled908_encoders`)** | **0.6473** | 0.5036 | .787 | .590 | .756/.514 | .590 | **+0.0190** (`v2_new`) / -0.0088 (`v1_old`) |
+
+The 908-coverage teachers lift every C1 field on the dense reference (habitat +.023, level +.033, eco term +.041), close to the pre-registered "0.6283 -> 0.65+" goal. On the sparse old labels the same suite is slightly worse (eco term .364 vs .414, spg .543 vs .557) - the gain is dense-regime-specific, so both regimes must be quoted.
+
+**d908 eco_cat vs. flagship: rejected.** Swapping the 0.7503 flagship's ecosystem category for the d908 local vote (3/4) costs -0.0288 C1 (2/4: -0.0258, 4/4: -0.0408); an additive union (only new categories, term=None) costs -0.0019. The flagship's LLM+menu category (F1 .853) is far ahead of the local vote (.768) - **flagship unchanged at 0.7503**.
+
+**Artifacts.** `outputs/v2_new/g10_v2new_local_16distill908_plus_genus{,_predictions.jsonl,.zip}`; CodaBench copy `outputs/codabench_submissions/g10_v2new_local_16distill908_plus_genus.zip` (validated: 100 records, 0 errors); TU Cloud `codabench_uploads/` + `v2_new/compute_carbon_log_d908.jsonl` uploaded. Dashboard: ensemble `v2_new` C1+C2b 0.3596, and the ZIP scores like the d908 row above on all three reference regimes.
+
+**Open.** Weight upload (9.4 GB) still blocked: share has only 129 MB free -> empty the TU Cloud trash first. v1_old regression needs one probe run (e.g. spg vote threshold 3 -> 4 or ptuned) before quoting the local system as "better everywhere".

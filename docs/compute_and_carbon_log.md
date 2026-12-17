@@ -42,3 +42,25 @@
 | `c1_species_group_scibert_grobid24k_qf_5ep` | `species_group` | `allenai/scibert_scivocab_uncased` | 109.9M | 1151.8 | 211.3 | 3.61 | 273 W | 0.0875 | 33.2 | 0.556 | 0.505 |
 | `c1_ecosystem_type_gbert_base_grobid24k_qf_5ep` | `ecosystem_type` | `deepset/gbert-base` | 109.9M | 1089.8 | 207.1 | 3.17 | 276 W | 0.0835 | 31.7 | 0.684/0.514 | 0.590/0.329 |
 | `c1_ecosystem_type_scibert_grobid24k_qf_5ep` | `ecosystem_type` | `allenai/scibert_scivocab_uncased` | 109.9M | 1168.0 | 236.0 | 3.56 | 274 W | 0.0890 | 33.8 | 0.701/0.545 | 0.576/0.316 |
+
+---
+
+## 3. Distilled 908-Train Suite (`v2_distilled908_encoders`, 16 Models, 2026-12-17)
+
+Same 16-model layout as the 673-label distilled suite (`4 backbones x 4 C1 fields`, `48k HMT + TOC`, 5 epochs), but the teachers cover all **908/908** Train papers (673 HU-Qwen-27B silver + 235 SAIA `deepseek-v4.1-flash-1017` silver, 0 dev overlap; union file `data/gold/train_908_silver_union_full.jsonl`). Trained in parallel on `gruenau9` (3x A100 80GB, tmux lanes `d908_gpu0/1/2`, 6+5+5 models).
+
+| Cost Category | Total Time | GPU Energy (kWh) | Est. CO2eq (DE, 380 g/kWh) | Avg / Peak Power |
+|---|---:|---:|---:|---:|
+| **One-Time Training (16 models)** | 5.62 h (20,231 s) | **1.4602 kWh** | **554.9 g CO2eq** | 260.2 W / 354.3 W |
+| Ongoing Inference (16 models on Dev-100) | ~50-60 s (0.5-0.6 s/paper) | ~0.004 kWh | ~1.5 g CO2eq | 0 API calls |
+
+Raw log: `outputs/v2_distilled908_encoders/compute_carbon_log.jsonl` (also uploaded as `v2_new/compute_carbon_log_d908.jsonl` on the TU Cloud share).
+
+Ensemble result (official builder `scripts/build_distilled_local_ensemble.py`, genus mapper on, 0 API calls):
+
+| Encoder suite | `v2_new` C1 | `v1_old` C1 | hab | lvl | eco cat/term | spg |
+|---|---:|---:|---:|---:|---:|---:|
+| d1 (673, `v2_distilled_encoders`) | 0.6283 | 0.5124 | .764 | .557 | .755/.473 | .592 |
+| **d908 (908, `v2_distilled908_encoders`)** | **0.6473** | 0.5036 | .787 | .590 | .756/.514 | .590 |
+
+Delta: **+0.0190** on `v2_new` (goal 0.65+ nearly reached), **-0.0088** on `v1_old` (eco term and spg regress there). The d908 `eco_cat` encoders do **not** improve the 0.7503 flagship: replacing its eco category costs -0.026 to -0.041 C1, an additive union costs -0.0019 -> flagship unchanged.
