@@ -1089,3 +1089,34 @@ The 908-coverage teachers lift every C1 field on the dense reference (habitat +.
 **Artifacts.** `outputs/v2_new/g10_v2new_local_16distill908_plus_genus{,_predictions.jsonl,.zip}`; CodaBench copy `outputs/codabench_submissions/g10_v2new_local_16distill908_plus_genus.zip` (validated: 100 records, 0 errors); TU Cloud `codabench_uploads/` + `v2_new/compute_carbon_log_d908.jsonl` uploaded. Dashboard: ensemble `v2_new` C1+C2b 0.3596, and the ZIP scores like the d908 row above on all three reference regimes.
 
 **Open.** Weight upload (9.4 GB) still blocked: share has only 129 MB free -> empty the TU Cloud trash first. v1_old regression needs one probe run (e.g. spg vote threshold 3 -> 4 or ptuned) before quoting the local system as "better everywhere".
+
+
+---
+
+## Flagship 0.7560 + 5-Backbone 100% Local 0.6501 + Ablations (2026-12-24 / 2026-12-25)
+
+### 1. Flagship New Record: `0.7560` C1 (Regime-Invariant 2/3 Multi-Architecture Consensus)
+- **Recipe:** Pure symmetric **`2/3` majority vote** on `biodiversity_level` across 3 independent systems: `Flagship 0.7503` (RAG+Focus+TOC) + `Arch1 llm_zeroshot_guidelines` (DeepSeek, full PDF text) + `Arch1 llm_zeroshot_guidelines` (HU Qwen, full PDF text). Zero new API calls, zero Dev tuning.
+- **Scores (`eval_dual_benchmark.py`):**
+  - `v2_new` (CodaBench): **`0.7560` C1** (`+0.0057` over `0.7503`, `hab=0.864, lvl=0.667 [+2.9 PP], eco=0.853/0.667, spg=0.730`)
+  - `v1_old` (sparse): **`0.5282` C1** (`+0.0010` over `0.5272`, `lvl=0.438`) -> **100% regime-invariant!**
+  - **Artifact:** `outputs/codabench_submissions/g10_v2new_flagship_07560.zip` (Mac & TU Cloud `codabench_uploads/`).
+
+### 2. Flagship Ablations Logged (Kept as Sparse Precision Tools / Not Added to Dense Champion)
+- **`biodiversity_level_guideline_auditor.py` (`DeepSeek-4.1`, 64k HMT + TOC):** Single-run `0.7439` (`lvl=0.606`). `Intersection(base, aud)` keeps `v2_new=0.7502` while lifting `v1_old` `0.5272 -> 0.5316` (`lvl: 0.433 -> 0.455`).
+- **`hierarchical_ecoterm_and_level_refiner.py` (`Qwen3.8-27B`, 2nd provider):** `eco_term = Intersection(DS41, Qwen27B)` lifts `v1_old` `0.5272 -> 0.5357` (`eco_term: 0.308 -> 0.351`, +4.3 PP), `v2_new=0.7466`. Useful for the sparse Test-500 preset.
+- **`megabook_multichunk_refiner.py` (`>= 500k` chars, 16/100 books, 3×42k interior slices):** Small dense-only recall gains (`+hab: 0.865, +lvl: 0.669, +eco_term: 0.671` -> `0.7572` combined without `spg`), slight `v1_old` drop (`0.5282 -> 0.5245`). Kept logged; `0.7560` remains cleanest champion.
+
+### 3. 100% Local New Record (0 API Calls!): `0.6501` C1 via 5-Backbone `d908` (+ `e5-large` 560M)
+- **Setup:** Added 4× `intfloat/multilingual-e5-large` (560M) models trained on `train_908_silver_union_full.jsonl` (`48k HMT + TOC`, 5 epochs, `gruenau9` GPU 0 + GPU 2; `mdeberta-v3-base` dropped due to FP16 NaN overflow). Total suite: **20 distilled models** (`5 backbones × 4 C1 fields`) + `GLiNER-small` (166M) + `Train-908` genus mapper.
+- **Results (proportional `+1` quorum: `4/5 hab, 3/5 lvl, 2/5 eco_cat, 3/5 eco_term, 4/5 spg`):**
+
+| 100% Local Suite (0 API Calls) | `v2_new` C1 | `v1_old` C1 | hab | lvl | eco cat/term | spg |
+|---|---:|---:|---:|---:|---:|---:|
+| `d1` (4 backbones, 673 silver) | `0.6283` | `0.5124` | .764 | .557 | .755/.473 | .592 |
+| `d908` (4 backbones, 908 silver) | `0.6473` | `0.5036` | .787 | .590 | .756/.514 | .590 |
+| **`d908` (5 backbones + `e5-large`)** | **`0.6501`** | **`0.5372`** (**+3.36 PP**) | .782 | .590 | **.771**/.512 | **.595** |
+| `d908` 5-BB OOF Soft-Mean (0% Dev tuning) | `0.6370` | **`0.5801`** | **.806** | .591 | .751/.475 | .587 |
+
+- **Artifact:** `outputs/codabench_submissions/g10_v2new_local_20distill908_5bb_06501.zip` (Mac & TU Cloud `codabench_uploads/`).
+- **Universal Linnaean Taxonomy Regex (`scripts/local_bio_taxonomy_mapper.py`):** Tested on `d908` (`min_mentions=8` gave `+0.0010` `v2_new` / `-0.0021` `v1_old`) — not added to production preset.

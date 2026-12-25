@@ -64,3 +64,20 @@ Ensemble result (official builder `scripts/build_distilled_local_ensemble.py`, g
 | **d908 (908, `v2_distilled908_encoders`)** | **0.6473** | 0.5036 | .787 | .590 | .756/.514 | .590 |
 
 Delta: **+0.0190** on `v2_new` (goal 0.65+ nearly reached), **-0.0088** on `v1_old` (eco term and spg regress there). The d908 `eco_cat` encoders do **not** improve the 0.7503 flagship: replacing its eco category costs -0.026 to -0.041 C1, an additive union costs -0.0019 -> flagship unchanged.
+
+
+---
+
+## `d908` 5th Backbone Extension: `intfloat/multilingual-e5-large` (560M, 2026-12-25)
+
+Trained 4× `intfloat/multilingual-e5-large` (`559.9M` params, `48k HMT + TOC`, 5-fold CV + final model, `gruenau9` 2× A100 80GB in parallel) on `train_908_silver_union_full.jsonl` (0 Dev overlap), lifting the 100%-Local ensemble from `0.6473 -> 0.6501` C1 (`v2_new`) and `0.5036 -> 0.5372` (`v1_old`, **+3.36 PP**).
+
+| Model ID | Field | Runtime (CV+Final) | Final-Only | Dev-100 Inf | Avg Power | Energy (kWh) | CO2eq (380 g/kWh) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `d908_habitat_e5_large_48k_hmt_5ep` | `habitat` | 7,810.2 s | 1,512.9 s | 13.90 s | 296.8 W | 0.6438 | 244.7 g |
+| `d908_species_group_e5_large_48k_hmt_5ep` | `species_group` | 7,734.2 s | 1,541.4 s | 14.02 s | 297.7 W | 0.6395 | 243.0 g |
+| `d908_ecosystem_type_e5_large_48k_hmt_5ep` | `ecosystem_type` | 7,235.3 s | 1,087.4 s | 11.47 s | 295.3 W | 0.5934 | 225.5 g |
+| `d908_biodiversity_level_e5_large_48k_hmt_5ep` | `biodiversity_level` | 5,949.7 s | 714.6 s | 8.27 s | 290.5 W | 0.4802 | 182.5 g |
+| **Total (`4× e5-large`)** | **All 4 C1** | **7.98 h** | **1.35 h** | **47.66 s** | **295.1 W** | **2.3569 kWh** | **895.6 g** |
+
+- **Combined 20-Model `d908` 5-Backbone Suite (`16× base` + `4× e5-large`):** `13.60 h` CV+Final (`3.82 kWh`, `1,450.5 g CO2eq` total; production-only final training ~`250 g CO2eq`; Dev-100 inference **~`1.5 g CO2eq`** at **0 API calls**).
