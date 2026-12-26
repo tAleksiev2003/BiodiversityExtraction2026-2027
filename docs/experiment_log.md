@@ -1120,3 +1120,19 @@ The 908-coverage teachers lift every C1 field on the dense reference (habitat +.
 
 - **Artifact:** `outputs/codabench_submissions/g10_v2new_local_20distill908_5bb_06501.zip` (Mac & TU Cloud `codabench_uploads/`).
 - **Universal Linnaean Taxonomy Regex (`scripts/local_bio_taxonomy_mapper.py`):** Tested on `d908` (`min_mentions=8` gave `+0.0010` `v2_new` / `-0.0021` `v1_old`) — not added to production preset.
+
+
+---
+
+## Phase 2: True 3-Family Consensus (`DeepSeek` + `Qwen` + `Mistral Large 4`) — **`0.7630` C1** (2026-12-26)
+
+- **3rd Independent Model Family:** `mistral-large-4-1t-a52b` (1T/52B MoE via SAIA, €0 extra cost).
+- **All-Time Single-Run Record:** `Arch1 llm_zeroshot_guidelines` (`mistral-large-4-1t-a52b`) alone achieved **`0.7363` C1** (`v2_new`: `hab=0.846, lvl=0.682, eco=0.793/0.651, spg=0.709`; `v1_old=0.5300`, `hab=0.829`!).
+- **Clean Symmetric 3-Family `2/3` Consensus (Zero Dev Tuning, 100% Regime-Invariant):**
+  - `biodiversity_level`: pure **`2/3` majority vote** across Arch1 full-text guidelines (`DeepSeek`, `HU Qwen`, `Mistral Large 4`) -> **`0.696`** (+2.9 PP over `0.667`, and `v1_old` `0.438 -> 0.440`).
+  - `ecosystem_type.term`: pure **`2/3` majority vote** across 3 hierarchical menu refiners (`DeepSeek-4.1`, `Qwen3.8-27B`, `Mistral Large 4`) -> **`0.672`** (+0.5 PP over `0.667`, and `v1_old` `0.308 -> 0.322`, +1.4 PP!).
+- **Final Verified Scores (`eval_dual_benchmark.py`):**
+  - **`v2_new` (CodaBench):** **`0.7630` C1** (`+0.0070` over `0.7560`, **`+0.0227` over `0.7403`**!) — `hab=0.864, lvl=0.696, eco=0.853/0.672, spg=0.730`, `Mic=0.6339`.
+  - **`v2_merged`:** **`0.6266` C1+C2b** (`Mic=0.6373`).
+  - **`v1_old` (sparse):** **`0.5312` C1** (`+0.0030` over `0.5282`) -> **strictly dominates `0.7560` on BOTH regimes!**
+- **Artifact:** `outputs/codabench_submissions/g10_v2new_flagship_3fam_07630.zip` (Mac & TU Cloud `codabench_uploads/`).

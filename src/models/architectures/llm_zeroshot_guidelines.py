@@ -695,8 +695,8 @@ def main() -> None:
         mode_tag = "dryrun"
         run_model_id = MODEL_ID
     else:
-        # If running default saia mistral, keep backward-compat with existing checkpoint_api.jsonl
-        if args.provider == "saia" and "mistral" in model_slug.lower():
+        # Keep backward-compat ONLY for the legacy mistral-large-instruct checkpoint_api.jsonl
+        if args.provider == "saia" and model_slug.lower() == "mistral-large-instruct":
             mode_tag = "api"
             run_model_id = MODEL_ID
         else:
