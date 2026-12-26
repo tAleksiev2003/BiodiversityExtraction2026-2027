@@ -81,3 +81,18 @@ Trained 4× `intfloat/multilingual-e5-large` (`559.9M` params, `48k HMT + TOC`, 
 | **Total (`4× e5-large`)** | **All 4 C1** | **7.98 h** | **1.35 h** | **47.66 s** | **295.1 W** | **2.3569 kWh** | **895.6 g** |
 
 - **Combined 20-Model `d908` 5-Backbone Suite (`16× base` + `4× e5-large`):** `13.60 h` CV+Final (`3.82 kWh`, `1,450.5 g CO2eq` total; production-only final training ~`250 g CO2eq`; Dev-100 inference **~`1.5 g CO2eq`** at **0 API calls**).
+
+---
+
+## Phase 3 C2b Local Encoder Extensions (`gottbert-base` + `e5-large`, `48k HMT + TOC`, 2026-12-26)
+
+Trained 4 new C2b encoders on `gruenau9` GPU 2 (`A100 80GB`, `train.jsonl`, 0 Dev overlap, 5-fold CV + final model) to expand `biodiversity_variable` (3 → 5 backbones) and `ecosystem_service` (1 → 3 backbones):
+
+| Model ID | Field | Runtime (CV+Final) | Final-Only | Dev-100 Inf | Avg Power | Energy (kWh) | CO2eq (380 g/kWh) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `c2b_biodiversity_variable_gottbert_48k_hmt_5ep` | `biodiversity_variable` | 1,196.0 s | 222.0 s | 4.73 s | 260.5 W | 0.08655 | 32.89 g |
+| `c2b_biodiversity_variable_e5_large_48k_hmt_5ep` | `biodiversity_variable` | 3,647.4 s | 711.9 s | 8.23 s | 280.8 W | 0.28447 | 108.10 g |
+| `c2b_ecosystem_service_gottbert_48k_hmt_5ep` | `ecosystem_service` | 1,165.6 s | 221.2 s | 4.66 s | 265.9 W | 0.08611 | 32.72 g |
+| `c2b_ecosystem_service_e5_large_48k_hmt_5ep` | `ecosystem_service` | 5,127.9 s | 1,050.5 s | 11.21 s | 283.1 W | 0.40328 | 153.25 g |
+| **Total (4× C2b models)** | **`bio_var` + `eco_svc`** | **3.09 h** | **0.61 h** | **28.83 s** | **272.6 W** | **0.86041 kWh** | **326.96 g** |
+

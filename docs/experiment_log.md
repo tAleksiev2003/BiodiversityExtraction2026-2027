@@ -1155,3 +1155,16 @@ The 908-coverage teachers lift every C1 field on the dense reference (habitat +.
     - **Artifact:** `outputs/codabench_submissions/g10_v2new_flagship_4fam_dense_07669.zip` (Mac & TU Cloud `codabench_uploads/`).
   - **Sparse Precision Lever:** `eco_term >= 3/4` across all 4 hierarchical menu refiners (`DS41`, `Qwen3.8-27B`, `Mistral-4`, `Gemma-4`) lifts `v1_old` `eco_term` to **`0.337`** (`+1.5 PP` over `0.322`, `v1_old=0.5343` at `v2_new=0.7625`) — saved for the `flagship_sparse` preset.
 
+---
+
+## Phase 3: C2b Local Encoder Expansion (`biodiversity_variable` 5-BB + `ecosystem_service` 3-BB, 2026-12-26)
+
+- Trained `uklfr/gottbert-base` (126M) + `intfloat/multilingual-e5-large` (560M) with `48k HMT + TOC` (5 epochs, `gruenau9` GPU 2, total `3.09 h / 0.860 kWh / 326.96 g CO2eq`) on `train.jsonl` (0 Dev overlap).
+- **`biodiversity_variable` (Exact-Match F1 on Dev-100, 0 API Calls!):**
+  - Individual encoders: `e5-base 12k = 0.3009`, `gottbert 48k = 0.3436`, `gbert 12k = 0.3636`, `scibert 12k = 0.3671`, **`e5-large 48k = 0.3945`** (`R=0.632`).
+  - **5-Backbone Majority Vote (`>= 3/5`, 0 API calls):** **`F1 = 0.4309`** (`P=0.345, R=0.574`) — **beats the Flagship LLM (`0.4103`) by +2.06 PP at zero API calls!** (`>= 4/5` achieves `0.4183` with higher precision `P=0.376` vs Flagship `0.364`).
+- **`ecosystem_service` (100% Local 0 API Calls):**
+  - Expanded from single `gbert 12k` (`cat=0.143 / term=0.033`) to 3 backbones (`+ gottbert 48k`, `+ e5-large 48k`): `e5-large ptuned` reaches `cat=0.267 / term=0.185`, and `3-BB >= 2/3` reaches `cat=0.250 / term=0.222` (**6.7×** higher `term` F1 for the 100%-local track).
+  - Flagship LLM `ecosystem_service` (`cat=0.625 / term=0.471`) remains untouched for the Flagship track (unioning local encoders adds FPs due to 8/100 Dev support).
+
+
