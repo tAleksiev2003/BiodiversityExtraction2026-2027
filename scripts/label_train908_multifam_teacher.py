@@ -38,7 +38,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.hierarchical_ecoterm_and_level_refiner import strip_references_and_hmt
+from scripts.hierarchical_ecoterm_and_level_refiner import load_best_paper_text, strip_references_and_hmt
 from src.evaluation.evaluator import load_jsonl_by_id
 from src.models.architectures.llm_zeroshot_guidelines import (
     MAX_ATTEMPTS,
@@ -54,25 +54,15 @@ from src.models.architectures.llm_zeroshot_guidelines import (
 
 
 def load_best_train_text(zid: str, rec: dict[str, Any], max_chars: int) -> tuple[str, str]:
-    """Load GROBID train text if clean and substantial, else plain-text train fallback."""
-    grobid_candidates = [
-        REPO_ROOT / "data" / "parsed_text" / "grobid_train" / f"{zid}.txt",
-        REPO_ROOT / "data" / "parsed_text" / "grobid_train" / f"{zid}_full.txt",
-    ]
-    plain_candidates = [
-        REPO_ROOT / "data" / "parsed_text" / "train" / f"{zid}.txt",
-        REPO_ROOT / "data" / "parsed_text" / "train" / f"{zid}_full.txt",
-    ]
-    for p in grobid_candidates:
-        if p.exists():
-            txt = p.read_text(encoding="utf-8", errors="ignore").strip()
-            if len(txt) >= 1500:
-                return strip_references_and_hmt(txt, max_chars=max_chars), "grobid_train"
-    for p in plain_candidates:
-        if p.exists():
-            txt = p.read_text(encoding="utf-8", errors="ignore").strip()
-            if txt:
-                return strip_references_and_hmt(txt, max_chars=max_chars), "train"
+    """Load GROBID TEI XML (`.tei.xml`) if clean and substantial, else plain-text `_p2.txt` fallback."""
+    txt, src = load_best_paper_text(REPO_ROOT / "data", zid, split="train", max_chars=max_chars)
+    if txt and len(txt) >= 500:
+        return txt, src
+    p2 = REPO_ROOT / "data" / "parsed_text" / "train" / f"{zid}_p2.txt"
+    if p2.exists():
+        raw = p2.read_text(encoding="utf-8", errors="ignore").strip()
+        if raw:
+            return strip_references_and_hmt(raw, max_chars=max_chars), "train_p2"
     fallback = f"{rec.get('title', '')}\n\n{rec.get('abstract', '')}".strip()
     return fallback, "metadata_only"
 
