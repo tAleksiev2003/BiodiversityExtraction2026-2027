@@ -402,7 +402,7 @@ class OpenAICompatClient:
                 f"Get a free Gemini key at https://aistudio.google.com/apikey and run:\n"
                 f"  export {cfg['key_env']}='<your key>'"
             )
-        self._client = OpenAI(api_key=api_key, base_url=cfg["base_url"])
+        self._client = OpenAI(api_key=api_key, base_url=cfg["base_url"], timeout=180.0)
         self.model = model
         self.temperature = temperature
         self.pin_sampling = bool(cfg.get("pin_sampling"))

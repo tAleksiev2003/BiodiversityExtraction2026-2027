@@ -1136,3 +1136,22 @@ The 908-coverage teachers lift every C1 field on the dense reference (habitat +.
   - **`v2_merged`:** **`0.6266` C1+C2b** (`Mic=0.6373`).
   - **`v1_old` (sparse):** **`0.5312` C1** (`+0.0030` over `0.5282`) -> **strictly dominates `0.7560` on BOTH regimes!**
 - **Artifact:** `outputs/codabench_submissions/g10_v2new_flagship_3fam_07630.zip` (Mac & TU Cloud `codabench_uploads/`).
+
+---
+
+## Phase 2b: 4-Family Consensus (`DeepSeek` + `Qwen` + `Mistral Large 4` + `Gemma 4 31B`) — **`0.7646` / `0.7669` C1** (2026-12-26)
+
+- **4th Independent Model Family:** `gemma-4-31b-it` (Google Gemma 4 31B via SAIA, €0 extra cost, ~7s/paper, 0 reasoning-token bloat). *(Note: `glm-5.3` and `glm-5.3-flash` were tested first, but SAIA serves them with mandatory thinking that exceeds >120s/paper on long guideline prompts.)*
+- **Single-Run (`Arch1 llm_zeroshot_guidelines`, `gemma-4-31b-it`):** **`0.7204` C1** on `v2_new` (`hab=0.825, lvl=0.664, eco=0.839/0.562, spg=0.713`, `v1_old=0.4736`).
+- **Clean Symmetric 4-Family Voting Results (Zero Dev Tuning):**
+  - **Primary Dual-Regime Champion (`0.7646` C1 — strictly dominates `0.7630` on BOTH regimes!):**
+    - Adds pure **`2/3` majority vote `[base, Mistral-4, Gemma-4]` on `habitat`** -> **`hab = 0.872`** (`+0.8 PP` on `v2_new`) AND **`hab = 0.790`** (`+0.8 PP` on `v1_old`!).
+    - **`v2_new`:** **`0.7646` C1** (`hab=0.872, lvl=0.696, eco=0.853/0.672, spg=0.730`, `Mic=0.6344`).
+    - **`v2_merged`:** **`0.6275` C1+C2b** (`Mic=0.6377`).
+    - **`v1_old` (sparse):** **`0.5326` C1** (`+0.0014` over `0.5312`).
+    - **Artifact:** `outputs/codabench_submissions/g10_v2new_flagship_4fam_07646.zip` (Mac & TU Cloud `codabench_uploads/`).
+  - **Dense-Max Variant (`0.7669` C1):**
+    - Additionally applies **`2/3` majority vote `[base, Mistral-4, Gemma-4]` on `taxa.species_group`** -> **`spg = 0.741`** (`+1.1 PP` on `v2_new`, `Mic=0.6416`), with expected sparse trade-off (`v1_old=0.5199`, `spg=0.511`).
+    - **Artifact:** `outputs/codabench_submissions/g10_v2new_flagship_4fam_dense_07669.zip` (Mac & TU Cloud `codabench_uploads/`).
+  - **Sparse Precision Lever:** `eco_term >= 3/4` across all 4 hierarchical menu refiners (`DS41`, `Qwen3.8-27B`, `Mistral-4`, `Gemma-4`) lifts `v1_old` `eco_term` to **`0.337`** (`+1.5 PP` over `0.322`, `v1_old=0.5343` at `v2_new=0.7625`) — saved for the `flagship_sparse` preset.
+
