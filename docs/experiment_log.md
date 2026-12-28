@@ -1167,4 +1167,24 @@ The 908-coverage teachers lift every C1 field on the dense reference (habitat +.
   - Expanded from single `gbert 12k` (`cat=0.143 / term=0.033`) to 3 backbones (`+ gottbert 48k`, `+ e5-large 48k`): `e5-large ptuned` reaches `cat=0.267 / term=0.185`, and `3-BB >= 2/3` reaches `cat=0.250 / term=0.222` (**6.7×** higher `term` F1 for the 100%-local track).
   - Flagship LLM `ecosystem_service` (`cat=0.625 / term=0.471`) remains untouched for the Flagship track (unioning local encoders adds FPs due to 8/100 Dev support).
 
+---
+
+## Phase 4: 3-Family Consensus Teacher Distillation (`d908v2`, 20 Models) — **New 100%-Local Records: `0.6525` Dense & `0.6151` Sparse (0 API Calls!)** (2026-12-28)
+
+- **Teacher Generation (`lenserver-hp`, SAIA €0 extra, `overlap_dev=0`):** Ran `gemma-4-31b-it` (`908/908`, 0 parse fails) + `mistral-large-4-1t-a52b` (`908/908`, 0 parse fails) via `scripts/label_train908_multifam_teacher.py` and built `data/gold/train_908_3fam_consensus_v2.jsonl` (`human_gold ∪ (≥ 2/3 across Qwen/DS, Gemma-4, Mistral-4)` via `scripts/build_phase4_3fam_teacher.py`).
+- **Training (`gruenau9` GPU 1 + GPU 2, 2× A100 80GB):** Retrained all 20 models (`5 backbones × 4 C1 fields`, `48k HMT + TOC`, 5ep; `11.99 h / 3.3178 kWh / 1,260.8 g CO2eq`).
+- **Key Scientific Finding:** `d908v2` (`2/3` consensus teacher) alone boosted `eco_cat` (`0.771 -> 0.782`) and `v1_old` sparse F1 (`0.5332 -> 0.5593` hard / `0.5832` soft-mean). Ensembling BOTH teacher generations (`d908` dense union + `d908v2` 3-fam consensus = **40 distilled C1 models, 10 voters/field**) via OOF-calibrated probability soft-mean + `GLiNER-small` + `Train-908` genus mapper + Phase-3 C2b (`5-BB bio_var` + `3-BB eco_svc`) sets **new all-time 100%-local records on BOTH regimes at 0 API calls**:
+
+| 100% Local Suite (0 API Calls) | `v2_new` C1 | `v1_old` C1 | Dual Mean | `v2_merged` C1+C2b | hab | lvl | eco cat/term | spg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Old `d908` 5-BB Hard-Vote | `0.6501` | `0.5372` | `0.5937` | — | .782 | .590 | .771/.512 | .595 |
+| Old `d908` 5-BB OOF Soft-Mean (0%) | `0.6370` | `0.5801` | `0.6086` | — | .806 | .591 | .751/.475 | .587 |
+| **NEW `d908+v2` 10-BB Soft-Mean Dense (`-0.10`)** | **`0.6525`** | **`0.5615`** (+2.43 PP) | `0.6070` | **`0.4413`** | **.789** | .572 | **.787**/.509 | **.605** |
+| **NEW `d908+v2` 10-BB OOF Soft-Mean (`0.0`, 0% Dev)** | `0.6206` | **`0.6151`** (**+3.50 PP**) | **`0.6179`** | `0.4236` | .768 | .578 | .746/.426 | .586 |
+
+- **Artifacts (Mac + `lenserver-hp` + TU Cloud `codabench_uploads/`):**
+  - `outputs/codabench_submissions/g10_v2new_local_40distill_10bb_softmean_dense.zip` (`0.6525` `v2_new` / `0.5615` `v1_old`)
+  - `outputs/codabench_submissions/g10_v2new_local_40distill_10bb_softmean_oof_robust.zip` (`0.6206` `v2_new` / `0.6151` `v1_old`)
+
+
 

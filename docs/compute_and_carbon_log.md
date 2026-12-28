@@ -96,3 +96,14 @@ Trained 4 new C2b encoders on `gruenau9` GPU 2 (`A100 80GB`, `train.jsonl`, 0 De
 | `c2b_ecosystem_service_e5_large_48k_hmt_5ep` | `ecosystem_service` | 5,127.9 s | 1,050.5 s | 11.21 s | 283.1 W | 0.40328 | 153.25 g |
 | **Total (4× C2b models)** | **`bio_var` + `eco_svc`** | **3.09 h** | **0.61 h** | **28.83 s** | **272.6 W** | **0.86041 kWh** | **326.96 g** |
 
+---
+
+## Phase 4: `d908v2` 3-Family Consensus Teacher Suite (20 Models, 5 Backbones, 2026-12-28)
+
+Trained 20× distilled encoders (`gbert-base`, `gottbert-base`, `scibert`, `e5-base`, `e5-large` × 4 C1 fields, `48k HMT + TOC`, 5-fold CV + final model) on `train_908_3fam_consensus_v2.jsonl` (`human_gold ∪ (≥ 2/3 across Qwen/DS, Gemma-4-31B, Mistral-Large-4)`, 0% Dev overlap) in parallel across `gruenau9` GPU 1 + GPU 2 (`2× NVIDIA A100 80GB`).
+
+| Suite | Models | Runtime (CV+Final) | Final-Only | Dev-100 Inf | Energy (kWh) | CO2eq (380 g/kWh) |
+|---|---:|---:|---:|---:|---:|---:|
+| **`d908v2` (3-Fam 2/3 Teacher)** | **20** | **11.99 h** | **2.33 h** | **126.0 s** | **3.3178 kWh** | **1,260.8 g** |
+
+
