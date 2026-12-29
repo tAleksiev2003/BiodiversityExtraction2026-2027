@@ -1186,5 +1186,16 @@ The 908-coverage teachers lift every C1 field on the dense reference (habitat +.
   - `outputs/codabench_submissions/g10_v2new_local_40distill_10bb_softmean_dense.zip` (`0.6525` `v2_new` / `0.5615` `v1_old`)
   - `outputs/codabench_submissions/g10_v2new_local_40distill_10bb_softmean_oof_robust.zip` (`0.6206` `v2_new` / `0.6151` `v1_old`)
 
+---
+
+## Phase 2c: Qwen-27B → `qwen3.5-397b-a17b` Upgrade — **New Flagship All-Time Records: `0.7664` Dual-Regime / `0.7686` Dense-Max / `0.7647 + 0.5363` Sparse** (2026-12-29)
+
+- **Upgrade:** Replaced `qwen3.8-27b` with `qwen3.5-397b-a17b` (397B MoE via SAIA, €0 extra cost) in the hierarchical `ecosystem_type.term` menu refiner (`100/100`, single-model `eco_term = 0.670` `v2_new` / `0.333` `v1_old`; Arch1 single-run `v1_old = 0.5457`, highest Arch1 sparse score).
+- **Verified Final Scores (`eval_dual_benchmark.py`, 0% Dev tuning):**
+  - **Primary Dual-Regime Champion (`0.7664` C1 / `0.6284` C1+C2b):** `eco_term` `2/3 [DS41, Qwen3.5-397B, Mistral-4]` -> `eco_term: 0.672 -> 0.681` (**+0.9 PP**), `v2_new = 0.7664` (`Mic=0.6362`), `v1_old = 0.5326` (zero sparse drop). Artifact: `g10_v2new_flagship_4fam_q397_07664.zip`.
+  - **Dense-Max Champion (`0.7686` C1):** adds `spg 2/3 [base, Mistral-4, Gemma-4]` (`spg=0.741`, `Mic=0.6435`, `v1_old=0.5199`). Artifact: `g10_v2new_flagship_4fam_q397_dense_07687.zip`.
+  - **Strict Dual-Regime Sparse-Precision Champion (`0.7647` `v2_new` / `0.5363` `v1_old`):** `eco_term >= 3/4 [DS41, Qwen3.5-397B, Mistral-4, Gemma-4]` (`eco_term=0.340` on `v1_old`) — **strictly beats `0.7646` on BOTH regimes**. Artifact: `g10_v2new_flagship_4fam_q397_sparse_07647.zip`.
+
+
 
 
